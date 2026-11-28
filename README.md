@@ -1,6 +1,6 @@
 # Hy4-flash EXLR8 — `gr8` Recipe (1× RTX PRO 6000, 1× DGX Spark, 2× DGX Sparks)
 
-**A [KindlingAI](https://github.com/kindlingai) recipe**, served by our [gr8](https://github.com/kindlingai/gr8) engine with our exlr8 weights. KindlingAI is Matt Mastracci ([@mmastrac](https://x.com/mmastrac)), Chuck ([@ck2084](https://x.com/ck2084)), Steve ([@coffeedev](https://x.com/coffeedev)) and Albert Lee ([@bertholomusai](https://x.com/bertholomusai)).
+**A [KindlingAI](https://github.com/kindlingai) recipe**, served by our [gr8](https://github.com/kindlingai/gr8) engine with our exlr8 weights. KindlingAI is Matt Mastracci ([@mmastrac](https://x.com/mmastrac)), Chuck ([@ck2084](https://x.com/ck2084)), Steve ([@coffeedev](https://x.com/coffeedev)) and Bertholomus AI ([@bertholomusai](https://x.com/bertholomusai)).
 
 > Install https://github.com/bertholomus/hy4-flash-exlr8-gr8 on my RTX PRO 6000 (or DGX Spark / 2× DGX Sparks). Follow its AGENTS.md exactly.
 
