@@ -38,14 +38,14 @@ AI agents: read [AGENTS.md](AGENTS.md) for the full step-by-step install and ver
 | Target | Profile (`./hy4 init <target> <profile>`) | Variant & KV | 1M Concurrency | Memory @ Live S2 | Highlights |
 |---|---|---|---:|---|---|
 | **1× RTX PRO 6000** (`sm_120a`, 96 GB) | `quality` *(default)* | `k4`, FP8 KV, DFly2 | **1× 1M** | `87.19 / 95.04 GiB` (`7.85 GiB` free) | **ALL-K4** (`3.3035` NLL / `27.21` PPL), `148.1` tok/s mean DFly2 (`178.6` math), `39 s` boot |
-| **1× RTX PRO 6000** (`sm_120a`, 96 GB) | `k4-2x1m` | `k4`, INT4 KV, DFly2 | **2× 1M** | `88.71 / 95.04 GiB` (`6.33 GiB` free) | **ALL-K4** (`3.3165` NLL / `27.56` PPL), `85.49 agg tok/s` at 2× 1M |
-| **1× RTX PRO 6000** (`sm_120a`, 96 GB) | `fp8-2x1m` | `bit350`, FP8 KV, DFly2 | **2× 1M** | `86.06 / 95.04 GiB` (`8.98 GiB` free) | Balanced 3.50 bpw routed + K4 shared (`3.3197` NLL on `bit350-v2`), `86.99 agg tok/s` at 2× 1M |
-| **1× RTX PRO 6000** (`sm_120a`, 96 GB) | `max-conc` | `k3`, INT4 KV, DFly2 | **4× 1M** | `82.08 / 95.04 GiB` (`12.96 GiB` free) | Max 1M concurrency on one GPU: `134.46 agg tok/s` at 4× 1M (`254.3 agg` at 4K S=8) |
+| **1× RTX PRO 6000** (`sm_120a`, 96 GB) | `k4-2x1m` *(INT4-KV build only, not gr8 v1.5.0)* | `k4`, INT4 KV, DFly2 | **2× 1M** | `88.71 / 95.04 GiB` (`6.33 GiB` free) | **ALL-K4** (`3.3165` NLL / `27.56` PPL), `85.49 agg tok/s` at 2× 1M |
+| **1× RTX PRO 6000** (`sm_120a`, 96 GB) | `fp8-2x1m` | `bit350`, FP8 KV, DFly2 | **2× 1M** | `86.06 / 95.04 GiB` (`8.98 GiB` free) | Balanced 3.50 bpw routed + K4 shared. gr8 v1.5.0 loads `exlr8-manifest-bit350.json` (v1 Hessian mix, 64-row KLD `0.343` vs BF16); the `3.3197` NLL / `86.99 agg tok/s` row is the `bit350-v2` mix, which v1.5.0 does not list as a variant |
+| **1× RTX PRO 6000** (`sm_120a`, 96 GB) | `max-conc` *(INT4-KV build only, not gr8 v1.5.0)* | `k3`, INT4 KV, DFly2 | **4× 1M** | `82.08 / 95.04 GiB` (`12.96 GiB` free) | Max 1M concurrency on one GPU: `134.46 agg tok/s` at 4× 1M (`254.3 agg` at 4K S=8) |
 | **1× DGX Spark / GB10** (`sm_121a`, 128 GB) | `quality` *(default)* | `k4`, FP8 KV, DFly2 | **3× 1M** | `114.99 / 123.79 GiB` (`11.1 GiB` avail) | **ALL-K4**, 0 swap, `28.63` tok/s mean DFly2 (peak `32.74`), `50 s` boot |
 | **1× DGX Spark / GB10** (`sm_121a`, 128 GB) | `max-fp8` | `k4`, FP8 KV | **4× 1M** | `123.10 / 123.79 GiB` (0 swap) | `43.32 agg tok/s` at 4× 1M (`10.83 tok/s/sess`) |
-| **1× DGX Spark / GB10** (`sm_121a`, 128 GB) | `int4-5x1m` / `int4-6x1m` | `k4`, INT4 KV | **5× / 6× 1M** | `116.77` / `121.35 GiB` (0 swap) | `55.35 agg tok/s` at 6× 1M (`9.22 tok/s/sess`), `53 s` live S2 boot (5×1M + DFly2) |
+| **1× DGX Spark / GB10** (`sm_121a`, 128 GB) | `int4-5x1m` / `int4-6x1m` *(INT4-KV build only, not gr8 v1.5.0)* | `k4`, INT4 KV | **5× / 6× 1M** | `116.77` / `121.35 GiB` (0 swap) | `55.35 agg tok/s` at 6× 1M (`9.22 tok/s/sess`), `53 s` live S2 boot (5×1M + DFly2) |
 | **2× DGX Sparks / GB10** (`TP=2`, RoCE) | `quality` *(default)* | `k4`, FP8 KV, DFly2 | **8× 1M** | `121.5 / 123.79 GiB`/node (0 swap) | **ALL-K4**, `45.53` tok/s mean DFly2 (peak `58.98`), `84.99 agg` at 8× 1M, `29 s` boot |
-| **2× DGX Sparks / GB10** (`TP=2`, RoCE) | `int4-12x1m` | `k4`, INT4 KV, DFly2 | **12× 1M** | `121.31 / 123.79 GiB`/node (0 swap) | `87.16 agg tok/s` at 12× 1M, `121.54 agg` at 4K S=8, 0 swap |
+| **2× DGX Sparks / GB10** (`TP=2`, RoCE) | `int4-12x1m` *(INT4-KV build only, not gr8 v1.5.0)* | `k4`, INT4 KV, DFly2 | **12× 1M** | `121.31 / 123.79 GiB`/node (0 swap) | `87.16 agg tok/s` at 12× 1M, `121.54 agg` at 4K S=8, 0 swap |
 
 ## Measured Real-Silicon Performance (Full 78.68 GiB NVMe Engram + `io_uring`)
 

@@ -32,7 +32,15 @@ for spec in \
   target=${spec%%:*}
   profile=${spec##*:}
   envf="$tmpdir/${target}_${profile}.env"
-  HY4_ENV_FILE="$envf" ./hy4 init "$target" "$profile" >/dev/null
+  case "$profile" in
+    k4-2x1m|max-conc|int4-*)
+      if HY4_ENV_FILE="$envf" ./hy4 init "$target" "$profile" >/dev/null 2>&1; then
+        echo "FAIL: INT4-KV profile $target/$profile must refuse on the pinned gr8 v1.5.0 image" >&2
+        exit 1
+      fi
+      HY4_ALLOW_INT4=1 HY4_ENV_FILE="$envf" ./hy4 init "$target" "$profile" >/dev/null ;;
+    *) HY4_ENV_FILE="$envf" ./hy4 init "$target" "$profile" >/dev/null ;;
+  esac
   if [ "$target" = "2x-spark" ]; then
     # Placeholder PEERS must fail check-env until user fills real IPs
     if HY4_ENV_FILE="$envf" ./hy4 check-env >/dev/null 2>&1; then

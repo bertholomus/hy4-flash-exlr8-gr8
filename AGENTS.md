@@ -27,9 +27,11 @@ Generate `.env` for the target hardware:
 
 ```bash
 # Pick one (add --vision when using kindlingai/gr8#657 or a post-v1.5.0 image with GR8_HY4_VISION=1):
-./hy4 init 1x-pro6000          # default: k4, 1x1M FP8 + DFly2 (also: k4-2x1m, fp8-2x1m, max-conc)
-./hy4 init 1x-spark            # default: k4, 3x1M FP8 + DFly2 (also: max-fp8, int4-5x1m, int4-6x1m)
-./hy4 init 2x-spark            # default: k4, 8x1M FP8 + DFly2 (also: int4-12x1m)
+./hy4 init 1x-pro6000          # default: k4, 1x1M FP8 + DFly2 (also: fp8-2x1m = bit350 2x1M FP8)
+./hy4 init 1x-spark            # default: k4, 3x1M FP8 + DFly2 (also: max-fp8)
+./hy4 init 2x-spark            # default: k4, 8x1M FP8 + DFly2
+# INT4-KV profiles (k4-2x1m, max-conc, int4-5x1m, int4-6x1m, int4-12x1m) need an INT4-KV gr8 build:
+# gr8 v1.5.0 builds hy4 with FP8 KV only, so ./hy4 init refuses them unless HY4_ALLOW_INT4=1.
 ```
 
 - **Host NVMe paths (recommended):** If Docker's default volume root is not on your fastest local NVMe, set `GR8_CACHE`, `GR8_HOME` (both owned by uid `1000`), and `GR8_ENGRAM` in `.env` to directories on local NVMe.
@@ -104,7 +106,7 @@ curl -fsS http://127.0.0.1:8100/v1/chat/completions \
 ./hy4 down
 ```
 
-To switch profiles (e.g., from `1x-pro6000` `quality` to `k4-2x1m` or `max-conc`), run `./hy4 down`, re-run `./hy4 init <target> <profile>`, run `./fetch` if switching to a width not yet cached (e.g., `k3` or `bit350`), and run `./hy4 up`.
+To switch profiles (e.g., from `1x-pro6000` `quality` to `fp8-2x1m`), run `./hy4 down`, re-run `./hy4 init <target> <profile>`, run `./fetch` if switching to a width not yet cached (e.g., `k3` or `bit350`), and run `./hy4 up`.
 
 ## Troubleshooting
 
