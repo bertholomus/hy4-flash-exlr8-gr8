@@ -1,4 +1,4 @@
-# Tencent Hy4-flash EXLR8 v2 on stock gr8 v1.5.0 (multi-arch: amd64 sm_120a + arm64 sm_121a).
+# Tencent Hy4-flash EXLR8 v2 on gr8 + kindlingai/gr8#657 (native vision; multi-arch: amd64 sm_120a + arm64 sm_121a).
 # Supports:
 #   - 1x NVIDIA RTX PRO 6000 Blackwell (96 GB, sm_120a, TP=1)
 #   - 1x NVIDIA DGX Spark / GB10 (128 GB unified, sm_121a, TP=1)
@@ -7,14 +7,14 @@
 # Quick start:
 #   ./hy4 init 1x-pro6000        # or 1x-spark, or 2x-spark (writes .env)
 #   ./fetch                      # downloads rank weights + 78.68 GiB Engram tables
-#   ./hy4 up                     # pulls pinned gr8:v1.5.0 image and boots the server
+#   ./hy4 up                     # pulls the pinned gr8 #657 image and boots the server
 #   ./hy4 smoke                  # end-to-end HTTP smoke test
 #
 # For TP=2 over RoCE, ./hy4 automatically layers compose.roce.yaml (/dev/infiniband).
 name: hy4-exlr8-gr8
 services:
   gr8:
-    image: ${GR8_IMAGE:-ghcr.io/kindlingai/gr8:v1.5.0@sha256:6d40ab08ad3de8c51571b6ab55ea20df5865e7e2adee0c3be259b5b814f50c16}
+    image: ${GR8_IMAGE:-ghcr.io/bertholomus/gr8:beta-hy4-vision-1cae5dd5@sha256:e1a317d0e1dd62c0faa7c2bb32c4d32af88cb31edab30fbb9c11ab17bc1ed31a}
     container_name: hy4-exlr8-gr8
     env_file:
       - path: .env

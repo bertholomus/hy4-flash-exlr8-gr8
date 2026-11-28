@@ -12,7 +12,7 @@ python3 -m py_compile scripts/fetch_engram.py
 echo "== 2. Pins & fetch --print =="
 pins=$(./fetch --print)
 echo "$pins" | grep -q '^MODEL=https://huggingface.co/bertholomus/Hy4-flash-exlr8-k2-k3-k4@'
-echo "$pins" | grep -q '^GR8_IMAGE=ghcr.io/kindlingai/gr8:v1.5.0@sha256:'
+echo "$pins" | grep -q '^GR8_IMAGE=ghcr.io/bertholomus/gr8:beta-hy4-vision-1cae5dd5@sha256:'
 
 echo "== 3. Target/profile generation & check-env =="
 tmpdir=$(mktemp -d)
@@ -35,7 +35,7 @@ for spec in \
   case "$profile" in
     k4-2x1m|max-conc|int4-*)
       if HY4_ENV_FILE="$envf" ./hy4 init "$target" "$profile" >/dev/null 2>&1; then
-        echo "FAIL: INT4-KV profile $target/$profile must refuse on the pinned gr8 v1.5.0 image" >&2
+        echo "FAIL: INT4-KV profile $target/$profile must refuse on the pinned gr8 image" >&2
         exit 1
       fi
       HY4_ALLOW_INT4=1 HY4_ENV_FILE="$envf" ./hy4 init "$target" "$profile" >/dev/null ;;
@@ -53,6 +53,11 @@ for spec in \
   HY4_ENV_FILE="$envf" ./fetch --check >/dev/null
 done
 
+# Vision is on by default; --no-vision turns it off
+HY4_ENV_FILE="$tmpdir/def_vis.env" ./hy4 init 1x-pro6000 >/dev/null
+grep -q 'GR8_HY4_VISION=1' "$tmpdir/def_vis.env" && grep -q 'GR8_HY4_DFLY=1' "$tmpdir/def_vis.env"
+HY4_ENV_FILE="$tmpdir/novis.env" ./hy4 init 1x-pro6000 fp8-2x1m --no-vision >/dev/null
+! grep -q 'GR8_HY4_VISION' "$tmpdir/novis.env"
 # Vision flag generation check
 vis_env="$tmpdir/1x-spark_vis.env"
 HY4_ENV_FILE="$vis_env" ./hy4 init 1x-spark quality --vision >/dev/null

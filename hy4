@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Host-side CLI for Hy4-flash EXLR8 v2 on stock gr8 v1.5.0.
+# Host-side CLI for Hy4-flash EXLR8 v2 on gr8 + kindlingai/gr8#657 (native vision, S2 DFly2 fix).
 #
 #   ./hy4 init <target> [profile]   write a verified .env for 1x-pro6000, 1x-spark, or 2x-spark
 #   ./hy4 check-env                 validate .env (catches plain GR8_* engine knobs & duplicate keys)
@@ -16,7 +16,7 @@ WATCH_S=${HY4_WATCH_S:-120}
 POLL_S=${HY4_POLL_S:-5}
 DOCKER=${DOCKER:-docker}
 MODEL_PIN='https://huggingface.co/bertholomus/Hy4-flash-exlr8-k2-k3-k4@e912bec09aaa446350b2074ebcce7ff62fcb5a2e'
-IMAGE_PIN='ghcr.io/kindlingai/gr8:v1.5.0@sha256:6d40ab08ad3de8c51571b6ab55ea20df5865e7e2adee0c3be259b5b814f50c16'
+IMAGE_PIN='ghcr.io/bertholomus/gr8:beta-hy4-vision-1cae5dd5@sha256:e1a317d0e1dd62c0faa7c2bb32c4d32af88cb31edab30fbb9c11ab17bc1ed31a'
 SUPERVISOR_LOG=/var/lib/gr8/home/out/supervisor.log
 
 # Plain GR8_* names allowed at top level of .env (gr8 launcher options + compose.yaml paths).
@@ -57,10 +57,11 @@ compose_cmd() {
 }
 
 cmd_init() {
-  local target="" profile="" vision=0
+  local target="" profile="" vision=1
   for a in "$@"; do
     case "$a" in
       --vision) vision=1 ;;
+      --no-vision) vision=0 ;;
       *)
         if [ -z "$target" ]; then target="$a"
         elif [ -z "$profile" ]; then profile="$a"
@@ -131,14 +132,12 @@ USAGE
       return 2
       ;;
   esac
-  # Stock gr8 v1.5.0 S2 serving aborts with "step outside session run" after a few requests when the built-in DFly2
-  # drafter is on, so DFly2 is off on the pinned image. HY4_DFLY=1 turns it back on for a gr8 build with the S2 DFly2
-  # fix (kindlingai/gr8#657 carries one; we have yet to test it against this crash).
-  [ "${HY4_DFLY:-0}" = 1 ] || dfly=0
-  # Stock gr8 v1.5.0 builds hy4 with an FP8 KV cache only (tools/launch/options.py: "--kv-format int4: hy4 has an
-  # fp8 KV build only"), so INT4-KV profiles cannot start on the pinned image. They stay here for an INT4-KV gr8 build.
+  # HY4_DFLY=0 turns the built-in DFly2 drafter off (stock gr8 v1.5.0 S2 aborts with it on; the pinned #657 build does not).
+  [ "${HY4_DFLY:-1}" = 1 ] || dfly=0
+  # gr8 builds hy4 with an FP8 KV cache only (v1.5.0 and #657: scripts/build.sh BUILD_INT4=0 for hy4),
+  # so INT4-KV profiles cannot start on the pinned image. They stay here for an INT4-KV gr8 build.
   if [ "$kv" = int4 ] && [ "${HY4_ALLOW_INT4:-0}" != 1 ]; then
-    echo "hy4 init: profile '$profile' needs an INT4-KV gr8 build; the pinned gr8 v1.5.0 image builds hy4 with FP8 KV only." >&2
+    echo "hy4 init: profile '$profile' needs an INT4-KV gr8 build; the pinned gr8 image builds hy4 with FP8 KV only." >&2
     echo "  Use an FP8 profile (1x-pro6000: quality | fp8-2x1m; 1x-spark: quality | max-fp8; 2x-spark: quality)," >&2
     echo "  or set HY4_ALLOW_INT4=1 with GR8_IMAGE pointing at an INT4-KV gr8 build." >&2
     return 2
