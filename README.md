@@ -9,7 +9,7 @@ Turnkey [gr8](https://github.com/kindlingai/gr8) recipe for serving [tencent/Hy4
 - **Weights (incl. native vision tower):** [bertholomus/Hy4-flash-exlr8-k2-k3-k4](https://huggingface.co/bertholomus/Hy4-flash-exlr8-k2-k3-k4) @ `e912bec09aaa446350b2074ebcce7ff62fcb5a2e`
 - **Base model:** [tencent/Hy4-flash](https://huggingface.co/tencent/Hy4-flash) @ `9176bbc78c63892caa2ffc4d580c860f7f93c615`
 - **gr8 v1.5.0 notes (verified 2026-11-28 on 1× RTX PRO 6000, `fp8-2x1m`, `HY4_SMOKETEST: ALL PASS`):** `./fetch` fills the shared-expert tensors that v1.5.0 `prepare` leaves as zeros (without that fill the model answers with garbage), and DFly2 is off by default because v1.5.0 S2 serving aborts (`step outside session run`) with it on. The DFly2 speed rows below need a gr8 build with the S2 DFly2 fix (`HY4_DFLY=1`); on v1.5.0 expect the graph rows (`66–68 tok/s` S=1 on the Pro 6000).
-- **Vision + DFly2 (verified 2026-11-28 on 1× RTX PRO 6000, `fp8-2x1m --vision`):** build gr8 at [kindlingai/gr8#657](https://github.com/kindlingai/gr8/pull/657) head `1cae5dd5`, set `GR8_IMAGE` to it, then `HY4_DFLY=1 ./hy4 init 1x-pro6000 fp8-2x1m --vision`. Result: `HY4_SMOKETEST: ALL PASS`, `HY4_VISION_SMOKE: PASS`, no S2 aborts with DFly2 on, VRAM 87.1 / 95.0 GiB, ~59–61 tok/s per stream at 2 concurrent streams.
+- **Native Vision + DFly2 + Blackwell Prefill Overhaul (verified 2026-11-28 on 1× RTX PRO 6000 & 1× DGX Spark):** build gr8 at [kindlingai/gr8#657](https://github.com/kindlingai/gr8/pull/657) head `e9361ddb`, set `GR8_IMAGE` to it, then `HY4_DFLY=1 ./hy4 init 1x-pro6000 quality --vision` (1×1M `k4`) or `fp8-2x1m --vision`. Verified on `k4` 1×1M (`pf=2048`, `slots=4`, full 78.68 GiB NVMe Engram): `HY4_SMOKETEST: ALL PASS`, **5/5 live Native Vision checks PASS** (incl. TrueType OCR, multi-image, and `1024×768` non-square 3D M-RoPE with bit-exact repeat determinism; vision tower `4.9–5.0 ms` at `320×320` and `42.1 ms` at `1024×768`), VRAM `90.9 / 95.0 GiB`, and **`4,861 tok/s`** (`4K`) / **`5,250 tok/s`** (`16K`) prefill on 1× Pro 6000 (`1,353` / `1,370 tok/s` on 1× DGX Spark).
 - **Engine:** stock [kindlingai/gr8](https://github.com/kindlingai/gr8) **`v1.5.0`** (`ghcr.io/kindlingai/gr8:v1.5.0@sha256:6d40ab08ad3de8c51571b6ab55ea20df5865e7e2adee0c3be259b5b814f50c16`, multi-arch `linux/amd64` `sm_120a` + `linux/arm64` `sm_121a`) for text-only serving. Native multimodal vision (`GR8_HY4_VISION=1`) and `v3` TP=2 CUDA-Graph / single-graph DFly2 speedups are upstreamed in [kindlingai/gr8#657](https://github.com/kindlingai/gr8/pull/657) (`./hy4 init <target> [profile] --vision` + `./hy4 smoke --vision` once using a PR #657 / post-`v1.5.0` image).
 - **Built by:** KindlingAI: Matt Mastracci ([@mmastrac](https://x.com/mmastrac)), Chuck ([@ck2084](https://x.com/ck2084)), Steve ([@coffeedev](https://x.com/coffeedev)) and Bertholomus AI. gr8 engine, exlr8 weights and this recipe.
 - **License:** recipe scripts/docs are Apache-2.0 ([LICENSE](LICENSE)); model weights are governed by the **Tencent Hy License, Version 1.0** (see [NOTICE](NOTICE)). Not affiliated with or endorsed by Tencent.
@@ -51,12 +51,13 @@ AI agents: read [AGENTS.md](AGENTS.md) for the full step-by-step install and ver
 
 ## Measured Real-Silicon Performance (Full 78.68 GiB NVMe Engram + `io_uring`)
 
-### `gr8` `v3` ([kindlingai/gr8#657](https://github.com/kindlingai/gr8/pull/657): Native Vision `GR8_HY4_VISION=1` + TP=2 CUDA Graphs + Single-Graph DFly2) — Interleaved ABBA
+### `gr8` PR #657 (`e9361ddb`: Native Vision `GR8_HY4_VISION=1` + Blackwell Prefill Overhaul + Single-Graph DFly2 + TP=2 CUDA Graphs) — Interleaved ABBA
 
-| Target | Decode S=1 (4K Graph) | Decode S=1 (DFly2 `K=5`, real prompt) | Decode S=1 @ 1M (w/ Vision) | Decode @ 8× 1M (w/ Vision) | Prefill (4K `c=512` / 16K `c=1024` / `c=2048`) |
-|---|---:|---:|---:|---:|---|
-| **1× DGX Spark** (`k4`) | **`20.03 tok/s`** (`+2.4%`) | **`41.16 tok/s`** (`+13.4%` vs `36.29` v2) | **`17.61 tok/s`** | — | **`754.8`** / **`851.1`** / — tok/s |
-| **2× DGX Sparks** (`k4`, `TP=2`) | **`32.74 tok/s`** (`+18.6%` vs `27.60` v2) | **`62.36 tok/s`** (`+16.2%` vs `53.67` v2) | **`25.30 tok/s`** (`+13.4%`) | **`90.24 agg`** (`+6.2%`, 0 swap) | **`1,228.6`** / **`1,428.6`** / **`1,508.0`** tok/s |
+| Target | Decode S=1 (4K Graph) | Decode S=1 (DFly2 `K=5`, real prompt) | Decode S=1 @ 1M (w/ Vision) | Decode @ 8× 1M (w/ Vision) | Prefill (`4K` / `16K`, w/ 78.68 GiB Engram) | Native Vision Tower |
+|---|---:|---:|---:|---:|---|---|
+| **1× RTX PRO 6000** (`k4`, `sm_120a`) | **`71.1 tok/s`** (`+4.5–7.2%` vs v2) | **`108.1–158.9 tok/s`** (`doc977`–`doc979`, `math391` `114.9`) | **`48.02 tok/s`** | — | **`4,860.5`** (`pf=2048`) / **`5,249.5 tok/s`** (`pf=4096`) (**`2.06×`** vs v2) | **`4.9–5.0 ms`** (`110` tok) · **`42.1 ms`** (`792` tok) |
+| **1× DGX Spark** (`k4`, `sm_121a`) | **`20.8 tok/s`** (`+3.5%` vs v3) | **`34.7–41.2 tok/s`** (`doc979` `40.1`, `doc977` `39.5`) | **`17.61 tok/s`** | — | **`1,352.8`** (`pf=2048`) / **`1,369.5 tok/s`** (`pf=2048`) (**`1.87×`** vs v2) | **`7.0–24.6 ms`** (BF16 TC) |
+| **2× DGX Sparks** (`k4`, `TP=2`, `v3`) | **`32.74 tok/s`** (`+18.6%` vs v2) | **`62.36 tok/s`** (`+16.2%` vs v2) | **`25.30 tok/s`** (`+13.4%`) | **`90.24 agg`** (`+6.2%`, 0 swap) | **`1,228.6`** / **`1,428.6`** / **`1,508.0`** tok/s (`v3` baseline) | **`7.0–24.6 ms`** (BF16 TC) |
 
 ### `gr8` `v2` (`v1.5.0` text-only baseline, incl. RTX PRO 6000 `sm_120a`)
 
