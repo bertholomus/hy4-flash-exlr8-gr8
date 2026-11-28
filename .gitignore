@@ -1,0 +1,9 @@
+.env
+.env.local
+.DS_Store
+*.log
+cache/
+home/
+engram/
+__pycache__/
+*.pyc

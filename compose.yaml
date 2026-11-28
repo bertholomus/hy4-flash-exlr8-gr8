@@ -1,0 +1,64 @@
+# Tencent Hy4-flash EXLR8 v2 on stock gr8 v1.5.0 (multi-arch: amd64 sm_120a + arm64 sm_121a).
+# Supports:
+#   - 1x NVIDIA RTX PRO 6000 Blackwell (96 GB, sm_120a, TP=1)
+#   - 1x NVIDIA DGX Spark / GB10 (128 GB unified, sm_121a, TP=1)
+#   - 2x NVIDIA DGX Sparks / GB10 (2x128 GB, sm_121a, TP=2 over dual-rail 200 GbE RoCE)
+#
+# Quick start:
+#   ./hy4 init 1x-pro6000        # or 1x-spark, or 2x-spark (writes .env)
+#   ./fetch                      # downloads rank weights + 78.68 GiB Engram tables
+#   ./hy4 up                     # pulls pinned gr8:v1.5.0 image and boots the server
+#   ./hy4 smoke                  # end-to-end HTTP smoke test
+#
+# For TP=2 over RoCE, ./hy4 automatically layers compose.roce.yaml (/dev/infiniband).
+name: hy4-exlr8-gr8
+services:
+  gr8:
+    image: ${GR8_IMAGE:-ghcr.io/kindlingai/gr8:v1.5.0@sha256:6d40ab08ad3de8c51571b6ab55ea20df5865e7e2adee0c3be259b5b814f50c16}
+    container_name: hy4-exlr8-gr8
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - GR8_WORK_DIR=/var/lib/gr8/home
+      - MODEL_CACHE=/var/lib/gr8/cache
+      - PY=/usr/bin/python3
+      - FRONT_BIN=/opt/gr8/bin/g6front-rs
+    network_mode: host
+    pid: host
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    ulimits:
+      memlock: -1
+      core: 0
+    cap_drop: [ALL]
+    cap_add: [IPC_LOCK]
+    # seccomp=unconfined allows native io_uring_setup for fast O_DIRECT NVMe Engram reads.
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=unconfined
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g,mode=1777
+    oom_score_adj: 1000
+    init: true
+    stop_grace_period: ${GR8_STOP_GRACE:-30s}
+    volumes:
+      - ${GR8_CACHE:-cache}:/var/lib/gr8/cache
+      - ${GR8_HOME:-home}:/var/lib/gr8/home
+      - ${GR8_ENGRAM:-./engram}:/var/lib/gr8/engram:ro
+    healthcheck:
+      test: ["CMD-SHELL", "exec /opt/gr8/gr8 \"$${GR8_MODEL}\" health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30m
+    restart: on-failure
+
+volumes:
+  cache:
+  home:

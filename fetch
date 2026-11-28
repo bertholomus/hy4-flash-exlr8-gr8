@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# Fetch this box's rank shards (via gr8 prepare) and the 4 lossless FP8 Engram tables (78.68 GiB)
+# from the pinned Hugging Face release.
+#
+#   ./fetch             verify pins in .env, run `gr8 prepare` for this rank's weights, and download
+#                       the 4 Engram tables into GR8_ENGRAM (resumable, SHA-256 verified)
+#   ./fetch --engram    download/verify only the 4 Engram tables into GR8_ENGRAM
+#   ./fetch --print     print the pinned MODEL and GR8_IMAGE lines (no network, no docker)
+#   ./fetch --check     verify .env carries the pinned MODEL and GR8_IMAGE commits
+set -euo pipefail
+cd "$(dirname "$0")"
+
+MODEL_PIN='https://huggingface.co/bertholomus/Hy4-flash-exlr8-k2-k3-k4@c6b1d7a83e57d3c48bcd34e0de5d5e53b49c3abd'
+IMAGE_PIN='ghcr.io/kindlingai/gr8:v1.5.0@sha256:6d40ab08ad3de8c51571b6ab55ea20df5865e7e2adee0c3be259b5b814f50c16'
+ENV_FILE=${HY4_ENV_FILE:-.env}
+DOCKER=${DOCKER:-docker}
+
+env_get() {
+  [ -f "$ENV_FILE" ] || return 0
+  awk -F= -v k="$1" '
+    /^[[:space:]]*#/ || /^[[:space:]]*$/ { next }
+    {
+      line = $0
+      sub(/^export[[:space:]]+/, "", line)
+      idx = index(line, "=")
+      if (idx > 0 && substr(line, 1, idx - 1) == k) {
+        v = substr(line, idx + 1)
+        sub(/[[:space:]]+#.*$/, "", v)
+        sub(/[[:space:]]+$/, "", v)
+        gsub(/^["'\'']|["'\'']$/, "", v)
+        val = v
+      }
+    }
+    END { print val }
+  ' "$ENV_FILE"
+}
+
+print_pins() {
+  echo "MODEL=$MODEL_PIN"
+  echo "GR8_IMAGE=$IMAGE_PIN"
+}
+
+check_pins() {
+  local bad=0 got
+  got=$(env_get MODEL)
+  if [ -n "$got" ] && [ "$got" != "$MODEL_PIN" ]; then
+    echo "fetch: $ENV_FILE sets MODEL=$got, but this recipe pins MODEL=$MODEL_PIN" >&2
+    echo "fetch: README.md measurements are for the pinned commit; update fetch and $ENV_FILE together." >&2
+    bad=1
+  fi
+  got=$(env_get GR8_IMAGE)
+  if [ -n "$got" ] && [ "$got" != "$IMAGE_PIN" ]; then
+    echo "fetch: $ENV_FILE sets GR8_IMAGE=$got, but this recipe pins GR8_IMAGE=$IMAGE_PIN" >&2
+    bad=1
+  fi
+  return "$bad"
+}
+
+fetch_engram() {
+  local model engram_dir hf_tok
+  model=$(env_get MODEL)
+  [ -n "$model" ] || model="$MODEL_PIN"
+  engram_dir=$(env_get GR8_ENGRAM)
+  [ -n "$engram_dir" ] || engram_dir="./engram"
+  hf_tok=$(env_get HF_TOKEN)
+  [ -n "${HF_TOKEN:-}" ] || [ -z "$hf_tok" ] || export HF_TOKEN="$hf_tok"
+
+  mkdir -p "$engram_dir"
+  echo "fetch: downloading & verifying 4 Engram tables (78.68 GiB) into $engram_dir"
+  python3 scripts/fetch_engram.py --model "$model" --dest "$engram_dir"
+}
+
+case "${1:-}" in
+  --print)
+    print_pins
+    exit 0
+    ;;
+  --check)
+    check_pins
+    exit $?
+    ;;
+  --engram)
+    check_pins || exit 2
+    fetch_engram
+    exit 0
+    ;;
+  '')
+    [ -f "$ENV_FILE" ] || { echo "fetch: $ENV_FILE missing — run './hy4 init <1x-pro6000|1x-spark|2x-spark>' first" >&2; exit 2; }
+    check_pins || exit 2
+    ./hy4 check-env || exit 2
+    echo "fetch: preparing this box's rank shards from pinned release via gr8 prepare..."
+    "$DOCKER" compose run --rm gr8 prepare
+    fetch_engram
+    echo "fetch: complete. Next: ./hy4 up"
+    ;;
+  *)
+    echo "fetch: usage: ./fetch [--print|--check|--engram]" >&2
+    exit 2
+    ;;
+esac

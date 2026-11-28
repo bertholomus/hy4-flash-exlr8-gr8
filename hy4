@@ -1,0 +1,271 @@
+#!/usr/bin/env bash
+# Host-side CLI for Hy4-flash EXLR8 v2 on stock gr8 v1.5.0.
+#
+#   ./hy4 init <target> [profile]   write a verified .env for 1x-pro6000, 1x-spark, or 2x-spark
+#   ./hy4 check-env                 validate .env (catches plain GR8_* engine knobs & duplicate keys)
+#   ./hy4 up [--no-watch]           check-env, start container (auto-enabling RoCE on TP=2), watch boot
+#   ./hy4 down                      stop cluster cleanly
+#   ./hy4 smoke [URL]               run end-to-end HTTP smoke test against http://127.0.0.1:8100
+#   ./hy4 status|health|show-config|logs|error
+set -euo pipefail
+cd "$(dirname "$0")"
+
+CONTAINER=hy4-exlr8-gr8
+ENV_FILE=${HY4_ENV_FILE:-.env}
+WATCH_S=${HY4_WATCH_S:-120}
+POLL_S=${HY4_POLL_S:-5}
+DOCKER=${DOCKER:-docker}
+MODEL_PIN='https://huggingface.co/bertholomus/Hy4-flash-exlr8-k2-k3-k4@c6b1d7a83e57d3c48bcd34e0de5d5e53b49c3abd'
+IMAGE_PIN='ghcr.io/kindlingai/gr8:v1.5.0@sha256:6d40ab08ad3de8c51571b6ab55ea20df5865e7e2adee0c3be259b5b814f50c16'
+SUPERVISOR_LOG=/var/lib/gr8/home/out/supervisor.log
+
+# Plain GR8_* names allowed at top level of .env (gr8 launcher options + compose.yaml paths).
+PLAIN_GR8_OK=" GR8_MODEL GR8_WORK_DIR GR8_IMAGE GR8_STOP_GRACE GR8_CACHE GR8_HOME GR8_ENGRAM "
+
+env_lines() {
+  local line k v
+  while IFS= read -r line || [ -n "$line" ]; do
+    line=${line%$'\r'}
+    [[ $line =~ ^[[:space:]]*(#|$) ]] && continue
+    line=${line#export }
+    if [[ ! $line =~ ^([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]]; then
+      printf 'BAD\t%s\n' "$line"
+      continue
+    fi
+    k=${BASH_REMATCH[1]} v=${BASH_REMATCH[2]}
+    if [[ $v =~ ^\"(.*)\"$ ]] || [[ $v =~ ^\'(.*)\'$ ]]; then
+      v=${BASH_REMATCH[1]}
+    else
+      v=$(printf '%s' "$v" | sed -e 's/[[:space:]]#.*$//' -e 's/[[:space:]]*$//')
+    fi
+    printf '%s\t%s\n' "$k" "$v"
+  done < "$ENV_FILE"
+}
+
+env_get() {
+  [ -f "$ENV_FILE" ] || return 0
+  env_lines | awk -F'\t' -v k="$1" '$1 == k { v = $2 } END { print v }'
+}
+
+compose_cmd() {
+  local tp files=(-f compose.yaml)
+  tp=$(env_get TP)
+  if [ "$tp" = "2" ] || [ -d /dev/infiniband ]; then
+    files+=(-f compose.roce.yaml)
+  fi
+  "$DOCKER" compose "${files[@]}" "$@"
+}
+
+cmd_init() {
+  local target=${1:-} profile=${2:-quality}
+  local tp=1 peers="127.0.0.1" variant="k4" kv="fp8" sess=1 pool=1048576 dfly=1 cache_mb=2048 roce_block="" note=""
+
+  case "$target:$profile" in
+    1x-pro6000:quality)
+      tp=1; variant=k4; kv=fp8; sess=1; pool=1048576; dfly=1; cache_mb=2048
+      note="1x RTX PRO 6000: ALL-K4 + MXFP8 + FP8-KV + DFly2 (1x 1M, 87.19/95.04 GiB, 148 tok/s mean DFly2)"
+      ;;
+    1x-pro6000:k4-2x1m)
+      tp=1; variant=k4; kv=int4; sess=2; pool=2097152; dfly=1; cache_mb=2048
+      note="1x RTX PRO 6000: ALL-K4 + MXFP8 + INT4-KV + DFly2 (2x 1M, 88.71/95.04 GiB, 85.49 agg tok/s)"
+      ;;
+    1x-pro6000:fp8-2x1m)
+      tp=1; variant=bit350; kv=fp8; sess=2; pool=2097152; dfly=1; cache_mb=2048
+      note="1x RTX PRO 6000: bit350 + MXFP8 + FP8-KV + DFly2 (2x 1M, ~86.06/95.04 GiB, 86.99 agg tok/s)"
+      ;;
+    1x-pro6000:max-conc)
+      tp=1; variant=k3; kv=int4; sess=4; pool=4194304; dfly=1; cache_mb=2048
+      note="1x RTX PRO 6000: k3 + MXFP8 + INT4-KV + DFly2 (4x 1M, 82.08/95.04 GiB, 134.46 agg tok/s)"
+      ;;
+    1x-spark:quality)
+      tp=1; variant=k4; kv=fp8; sess=3; pool=3145728; dfly=1; cache_mb=512
+      note="1x DGX Spark: ALL-K4 + MXFP8 + FP8-KV + DFly2 (3x 1M, 114.99/123.79 GiB, 11.1 GiB free, 0 swap)"
+      ;;
+    1x-spark:max-fp8)
+      tp=1; variant=k4; kv=fp8; sess=4; pool=4194304; dfly=0; cache_mb=512
+      note="1x DGX Spark: ALL-K4 + MXFP8 + FP8-KV (4x 1M, 123.10/123.79 GiB, 43.32 agg tok/s, 0 swap)"
+      ;;
+    1x-spark:int4-5x1m)
+      tp=1; variant=k4; kv=int4; sess=5; pool=5242880; dfly=1; cache_mb=512
+      note="1x DGX Spark: ALL-K4 + MXFP8 + INT4-KV + DFly2 (5x 1M, 116.77/123.79 GiB, 9.3 GiB free, 0 swap)"
+      ;;
+    1x-spark:int4-6x1m)
+      tp=1; variant=k4; kv=int4; sess=6; pool=6291456; dfly=0; cache_mb=512
+      note="1x DGX Spark: ALL-K4 + MXFP8 + INT4-KV (6x 1M, 121.35/123.79 GiB, 55.35 agg tok/s, 0 swap)"
+      ;;
+    2x-spark:quality)
+      tp=2; peers="192.0.2.1,192.0.2.2"; variant=k4; kv=fp8; sess=8; pool=8388608; dfly=1; cache_mb=2048
+      roce_block=$'IPS=198.51.100.1,198.51.100.2\nIPS2=203.0.113.1,203.0.113.2\n'
+      note="2x DGX Sparks (TP=2): ALL-K4 + MXFP8 + FP8-KV + DFly2 (8x 1M, 84.99 agg tok/s, 29 s boot, 0 swap)"
+      ;;
+    2x-spark:int4-12x1m)
+      tp=2; peers="192.0.2.1,192.0.2.2"; variant=k4; kv=int4; sess=12; pool=12582912; dfly=1; cache_mb=2048
+      roce_block=$'IPS=198.51.100.1,198.51.100.2\nIPS2=203.0.113.1,203.0.113.2\n'
+      note="2x DGX Sparks (TP=2): ALL-K4 + MXFP8 + INT4-KV + DFly2 (12x 1M, 87.16 agg tok/s, 0 swap)"
+      ;;
+    *)
+      cat >&2 <<'USAGE'
+Usage: ./hy4 init <target> [profile]
+
+Targets and profiles:
+  1x-pro6000  quality (default, k4 1x1M FP8+DFly2) | k4-2x1m (k4 2x1M INT4) | fp8-2x1m (bit350 2x1M FP8) | max-conc (k3 4x1M INT4)
+  1x-spark    quality (default, k4 3x1M FP8+DFly2) | max-fp8 (k4 4x1M FP8) | int4-5x1m (k4 5x1M INT4+DFly2) | int4-6x1m (k4 6x1M INT4)
+  2x-spark    quality (default, k4 8x1M FP8+DFly2) | int4-12x1m (k4 12x1M INT4)
+USAGE
+      return 2
+      ;;
+  esac
+
+  cat > "$ENV_FILE" <<EOF
+# Generated by: ./hy4 init $target $profile
+# $note
+GR8_MODEL=hy4
+MODEL=$MODEL_PIN
+GR8_IMAGE=$IMAGE_PIN
+
+TP=$tp
+PEERS=$peers
+${roce_block}VARIANT=$variant
+KV_FORMAT=$kv
+CAP=1048576
+SESS=$sess
+CHUNK=8
+
+EXTRA_ARGS=--engram /var/lib/gr8/engram --pool-rows $pool --prefill 512
+EXTRA_ENV=GR8_HY4_MX8_DENSE=1 GR8_HY4_DFLY=$dfly GR8_HY4_DFLY_TOKENS=5 GR8_HY4_GRAPHS=1 GR8_HY4_ENGRAM_CACHE_MB=$cache_mb
+
+GR8_ENGRAM=./engram
+EOF
+  echo "wrote $ENV_FILE ($target / $profile)"
+  if [ "$tp" = "2" ]; then
+    echo "IMPORTANT: edit PEERS, IPS, and IPS2 in $ENV_FILE with your two boxes' actual LAN and ConnectX addresses (identical on both boxes)."
+  fi
+}
+
+cmd_check_env() {
+  local bad=0 seen=" " k v tp peers
+  [ -f "$ENV_FILE" ] || { echo "$ENV_FILE: missing (run './hy4 init <1x-pro6000|1x-spark|2x-spark>')" >&2; return 2; }
+  while IFS=$'\t' read -r k v; do
+    if [ "$k" = BAD ]; then
+      echo "$ENV_FILE: not a NAME=value line: $v" >&2
+      bad=1
+      continue
+    fi
+    case "$seen" in *" $k "*)
+      echo "$ENV_FILE: $k is set twice; keep a single line (combine EXTRA_ENV words onto one line)." >&2
+      bad=1 ;;
+    esac
+    seen="$seen$k "
+    case "$k" in GR8_*)
+      case "$PLAIN_GR8_OK" in *" $k "*) ;; *)
+        echo "$ENV_FILE: $k=$v: gr8 drops plain GR8_* engine variables; move it onto EXTRA_ENV." >&2
+        bad=1 ;;
+      esac ;;
+    esac
+    if [ "$k" = EXTRA_ENV ]; then
+      local w
+      for w in $v; do
+        [[ $w =~ ^[A-Za-z_][A-Za-z0-9_]*=. ]] || { echo "$ENV_FILE: EXTRA_ENV word '$w' is not NAME=value" >&2; bad=1; }
+      done
+    fi
+  done < <(env_lines)
+
+  tp=$(env_get TP)
+  peers=$(env_get PEERS)
+  if [ "$tp" = "2" ] && [[ "$peers" == *"192.0.2."* ]]; then
+    echo "$ENV_FILE: PEERS still contains documentation placeholder ($peers); set your two boxes' real LAN IPs." >&2
+    bad=1
+  fi
+  [ "$bad" = 0 ] || return 2
+  echo "ok: $ENV_FILE"
+}
+
+cmd_error() {
+  compose_cmd exec -T gr8 sh -lc "tail -n 60 '$SUPERVISOR_LOG' 2>/dev/null || true" 2>/dev/null \
+    || "$DOCKER" logs --tail 60 "$CONTAINER" 2>&1 || true
+}
+
+cmd_up() {
+  local watch=1
+  for a in "$@"; do
+    case "$a" in
+      --no-watch) watch=0 ;;
+      *) echo "hy4 up: unknown flag '$a'" >&2; return 2 ;;
+    esac
+  done
+  cmd_check_env || return 2
+  local engram_dir
+  engram_dir=$(env_get GR8_ENGRAM)
+  [ -n "$engram_dir" ] || engram_dir="./engram"
+  if [ ! -f "$engram_dir/exlr8-engram-L001.bin" ]; then
+    echo "hy4 up: Engram tables missing in $engram_dir — run './fetch' first." >&2
+    return 2
+  fi
+
+  compose_cmd up -d
+  [ "$watch" = 1 ] || return 0
+
+  echo "hy4 up: watching $CONTAINER for up to ${WATCH_S}s..."
+  local elapsed=0 rc status
+  while [ "$elapsed" -lt "$WATCH_S" ]; do
+    sleep "$POLL_S"
+    elapsed=$((elapsed + POLL_S))
+    rc=$("$DOCKER" inspect -f '{{.RestartCount}}' "$CONTAINER" 2>/dev/null || echo 0)
+    status=$("$DOCKER" inspect -f '{{.State.Status}}' "$CONTAINER" 2>/dev/null || echo missing)
+    if [ "$rc" -gt 0 ] || [ "$status" = "restarting" ] || [ "$status" = "exited" ]; then
+      echo "hy4 up: container $status (restarts=$rc); stopping to prevent restart loop:" >&2
+      cmd_error >&2
+      compose_cmd stop >/dev/null 2>&1 || true
+      return 4
+    fi
+    if compose_cmd exec -T gr8 /opt/gr8/gr8 hy4 health >/dev/null 2>&1; then
+      echo "hy4 up: healthy after ${elapsed}s!"
+      return 0
+    fi
+  done
+  echo "hy4 up: container running without restarts after ${WATCH_S}s (still loading weights; check './hy4 logs')."
+}
+
+cmd_down() {
+  compose_cmd exec -T gr8 /opt/gr8/gr8 hy4 down 2>/dev/null || true
+  compose_cmd down
+}
+
+cmd_smoke() {
+  local url=${1:-http://127.0.0.1:8100}
+  if compose_cmd exec -T gr8 test -x /opt/gr8/smoketest/hy4.sh 2>/dev/null; then
+    compose_cmd exec -T gr8 /opt/gr8/smoketest/hy4.sh "$url"
+  else
+    curl -fsS "$url/v1/models" | python3 -m json.tool
+  fi
+}
+
+case "${1:-}" in
+  init)        shift; cmd_init "$@" ;;
+  check-env)   shift; cmd_check_env "$@" ;;
+  up)          shift; cmd_up "$@" ;;
+  down)        shift; cmd_down "$@" ;;
+  smoke)       shift; cmd_smoke "$@" ;;
+  error)       shift; cmd_error "$@" ;;
+  logs)        shift; compose_cmd logs -f "$@" ;;
+  status|health|show-config)
+    sub=$1; shift
+    compose_cmd exec -T gr8 /opt/gr8/gr8 hy4 "$sub" "$@"
+    ;;
+  *)
+    cat >&2 <<'HELP'
+Usage: ./hy4 <command> [args]
+
+Commands:
+  init <target> [profile]   Generate .env for 1x-pro6000, 1x-spark, or 2x-spark
+  check-env                 Validate .env syntax and gr8 knob placement
+  up [--no-watch]           Start container (auto-enabling RoCE on TP=2) and watch boot
+  down                      Stop cluster and remove container
+  smoke [URL]               Run end-to-end HTTP smoke test (default: http://127.0.0.1:8100)
+  status|health|show-config Inspect running gr8 hy4 instance
+  logs                      Tail container logs
+  error                     Show recent supervisor/container error lines
+HELP
+    exit 2
+    ;;
+esac

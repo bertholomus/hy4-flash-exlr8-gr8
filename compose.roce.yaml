@@ -1,0 +1,6 @@
+# RoCE / InfiniBand device override for 2x DGX Spark (TP=2).
+# Applied automatically by ./hy4 when TP=2 or /dev/infiniband exists on the host.
+services:
+  gr8:
+    devices:
+      - /dev/infiniband:/dev/infiniband

@@ -1,0 +1,15 @@
+hy4-flash-exlr8-gr8
+Copyright (c) 2026 bertholomus
+
+Recipe scripts, Docker Compose files, and documentation in this repository are
+licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Model weights downloaded by this recipe (bertholomus/Hy4-flash-exlr8-k2-k3-k4)
+are a quantized derivative work of tencent/Hy4-flash
+(commit 9176bbc78c63892caa2ffc4d580c860f7f93c615) and are governed by the
+Tencent Hy License, Version 1.0 (included in the weights repository as LICENSE).
+
+Inference is performed by stock kindlingai/gr8 (MIT License):
+https://github.com/kindlingai/gr8
+
+Not affiliated with or endorsed by Tencent or Kindling AI.
