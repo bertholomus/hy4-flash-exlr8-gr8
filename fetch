@@ -10,7 +10,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-MODEL_PIN='https://huggingface.co/bertholomus/Hy4-flash-exlr8-k2-k3-k4@8859e4587d6532679184d28d46f733b74de1c25f'
+MODEL_PIN='https://huggingface.co/bertholomus/Hy4-flash-exlr8-k2-k3-k4@e912bec09aaa446350b2074ebcce7ff62fcb5a2e'
 IMAGE_PIN='ghcr.io/kindlingai/gr8:v1.5.0@sha256:6d40ab08ad3de8c51571b6ab55ea20df5865e7e2adee0c3be259b5b814f50c16'
 ENV_FILE=${HY4_ENV_FILE:-.env}
 DOCKER=${DOCKER:-docker}
