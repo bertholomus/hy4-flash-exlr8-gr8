@@ -15,7 +15,7 @@ ENV_FILE=${HY4_ENV_FILE:-.env}
 WATCH_S=${HY4_WATCH_S:-120}
 POLL_S=${HY4_POLL_S:-5}
 DOCKER=${DOCKER:-docker}
-MODEL_PIN='https://huggingface.co/bertholomus/Hy4-flash-exlr8-k2-k3-k4@c6b1d7a83e57d3c48bcd34e0de5d5e53b49c3abd'
+MODEL_PIN='https://huggingface.co/bertholomus/Hy4-flash-exlr8-k2-k3-k4@8859e4587d6532679184d28d46f733b74de1c25f'
 IMAGE_PIN='ghcr.io/kindlingai/gr8:v1.5.0@sha256:6d40ab08ad3de8c51571b6ab55ea20df5865e7e2adee0c3be259b5b814f50c16'
 SUPERVISOR_LOG=/var/lib/gr8/home/out/supervisor.log
 
@@ -57,8 +57,21 @@ compose_cmd() {
 }
 
 cmd_init() {
-  local target=${1:-} profile=${2:-quality}
-  local tp=1 peers="127.0.0.1" variant="k4" kv="fp8" sess=1 pool=1048576 dfly=1 cache_mb=2048 roce_block="" note=""
+  local target="" profile="" vision=0
+  for a in "$@"; do
+    case "$a" in
+      --vision) vision=1 ;;
+      *)
+        if [ -z "$target" ]; then target="$a"
+        elif [ -z "$profile" ]; then profile="$a"
+        else echo "hy4 init: unexpected arg '$a'" >&2; return 2
+        fi
+        ;;
+    esac
+  done
+  [ -n "$profile" ] || profile="quality"
+  local tp=1 peers="127.0.0.1" variant="k4" kv="fp8" sess=1 pool=1048576 dfly=1 cache_mb=2048 roce_block="" note="" extra_vis=""
+  [ "$vision" = 1 ] && extra_vis=" GR8_HY4_VISION=1"
 
   case "$target:$profile" in
     1x-pro6000:quality)
@@ -132,7 +145,7 @@ SESS=$sess
 CHUNK=8
 
 EXTRA_ARGS=--engram /var/lib/gr8/engram --pool-rows $pool --prefill 512
-EXTRA_ENV=GR8_HY4_MX8_DENSE=1 GR8_HY4_DFLY=$dfly GR8_HY4_DFLY_TOKENS=5 GR8_HY4_GRAPHS=1 GR8_HY4_ENGRAM_CACHE_MB=$cache_mb
+EXTRA_ENV=GR8_HY4_MX8_DENSE=1 GR8_HY4_DFLY=$dfly GR8_HY4_DFLY_TOKENS=5 GR8_HY4_GRAPHS=1 GR8_HY4_ENGRAM_CACHE_MB=$cache_mb$extra_vis
 
 GR8_ENGRAM=./engram
 EOF
@@ -232,7 +245,45 @@ cmd_down() {
 }
 
 cmd_smoke() {
-  local url=${1:-http://127.0.0.1:8100}
+  local vision=0 url=""
+  for a in "$@"; do
+    case "$a" in
+      --vision) vision=1 ;;
+      *) url="$a" ;;
+    esac
+  done
+  [ -n "$url" ] || url="http://127.0.0.1:8100"
+  if [ "$vision" = 1 ]; then
+    python3 - "$url" <<'PY'
+import base64, json, struct, sys, urllib.request, zlib
+
+url = sys.argv[1].rstrip("/")
+w, h = 128, 128
+raw = b"".join(b"\x00" + bytes([230, 20, 20]) * w for _ in range(h))
+def chunk(tag, data):
+    return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b"")
+b64 = "data:image/png;base64," + base64.b64encode(png).decode("ascii")
+body = {
+    "model": "hy4-flash",
+    "messages": [{"role": "user", "content": [
+        {"type": "image_url", "image_url": {"url": b64}},
+        {"type": "text", "text": "What single color fills this image? Answer in one word."},
+    ]}],
+    "temperature": 0.0,
+    "max_tokens": 96,
+    "chat_template_kwargs": {"enable_thinking": False},
+}
+req = urllib.request.Request(f"{url}/v1/chat/completions", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+with urllib.request.urlopen(req, timeout=120) as r:
+    data = json.loads(r.read().decode())
+txt = (data["choices"][0]["message"].get("content") or "").strip()
+print(f"vision_smoke: {txt!r}")
+assert "red" in txt.lower(), f"expected red, got {txt!r}"
+print("HY4_VISION_SMOKE: PASS")
+PY
+    return 0
+  fi
   if compose_cmd exec -T gr8 test -x /opt/gr8/smoketest/hy4.sh 2>/dev/null; then
     compose_cmd exec -T gr8 /opt/gr8/smoketest/hy4.sh "$url"
   else

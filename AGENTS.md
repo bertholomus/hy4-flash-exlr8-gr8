@@ -26,7 +26,7 @@ On every participating box (1 box for `1x-pro6000` or `1x-spark`; both boxes for
 Generate `.env` for the target hardware:
 
 ```bash
-# Pick one:
+# Pick one (add --vision when using kindlingai/gr8#657 or a post-v1.5.0 image with GR8_HY4_VISION=1):
 ./hy4 init 1x-pro6000          # default: k4, 1x1M FP8 + DFly2 (also: k4-2x1m, fp8-2x1m, max-conc)
 ./hy4 init 1x-spark            # default: k4, 3x1M FP8 + DFly2 (also: max-fp8, int4-5x1m, int4-6x1m)
 ./hy4 init 2x-spark            # default: k4, 8x1M FP8 + DFly2 (also: int4-12x1m)
@@ -79,6 +79,8 @@ Run the end-to-end checks on the head box:
 ./hy4 health
 ./hy4 status
 ./hy4 smoke
+# If running with GR8_HY4_VISION=1 (kindlingai/gr8#657 / post-v1.5.0):
+./hy4 smoke --vision
 ```
 
 `./hy4 smoke` runs `/opt/gr8/smoketest/hy4.sh http://127.0.0.1:8100` (checks `/v1/models`, greedy `17 * 23 = 391`, deterministic repeat, and 4-session concurrent batch) and prints `HY4_SMOKETEST: ALL PASS`.

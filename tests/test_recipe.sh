@@ -45,6 +45,13 @@ for spec in \
   HY4_ENV_FILE="$envf" ./fetch --check >/dev/null
 done
 
+# Vision flag generation check
+vis_env="$tmpdir/1x-spark_vis.env"
+HY4_ENV_FILE="$vis_env" ./hy4 init 1x-spark quality --vision >/dev/null
+grep -q 'GR8_HY4_VISION=1' "$vis_env"
+HY4_ENV_FILE="$vis_env" ./hy4 check-env >/dev/null
+HY4_ENV_FILE="$vis_env" ./fetch --check >/dev/null
+
 echo "== 4. check-env negative cases =="
 bad1="$tmpdir/bad_plain_gr8.env"
 cp "$tmpdir/1x-pro6000_quality.env" "$bad1"

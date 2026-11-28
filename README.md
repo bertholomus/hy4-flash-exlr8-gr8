@@ -2,11 +2,11 @@
 
 > Install https://github.com/bertholomus/hy4-flash-exlr8-gr8 on my RTX PRO 6000 (or DGX Spark / 2× DGX Sparks). Follow its AGENTS.md exactly.
 
-Turnkey [gr8](https://github.com/kindlingai/gr8) **`v1.5.0`** recipe for serving [tencent/Hy4-flash](https://huggingface.co/tencent/Hy4-flash) (text-only) at its full advertised **1M (`1,048,576`) context** with **ALL-K4** routed & shared experts, **Blackwell MXFP8** dense linears, **FP8/INT4 KV cache**, **5-segment CUDA Graphs**, the **built-in 0.85B DFly2 speculative drafter (`K=5`)**, and **78.68 GiB lossless FP8 NVMe Engram (`io_uring`)**.
+Turnkey [gr8](https://github.com/kindlingai/gr8) recipe for serving [tencent/Hy4-flash](https://huggingface.co/tencent/Hy4-flash) at its full advertised **1M (`1,048,576`) context** with **ALL-K4** routed & shared experts, **Blackwell MXFP8** dense linears, **FP8/INT4 KV cache**, **5-segment CUDA Graphs**, the **built-in 0.85B DFly2 speculative drafter (`K=5`)**, **native HYV4Flash BF16 vision tower (`dense/vision-bf16.safetensors`, `890 MiB`)**, and **78.68 GiB lossless FP8 NVMe Engram (`io_uring`)**.
 
-- **Weights:** [bertholomus/Hy4-flash-exlr8-k2-k3-k4](https://huggingface.co/bertholomus/Hy4-flash-exlr8-k2-k3-k4) @ `c6b1d7a83e57d3c48bcd34e0de5d5e53b49c3abd`
+- **Weights (incl. native vision tower):** [bertholomus/Hy4-flash-exlr8-k2-k3-k4](https://huggingface.co/bertholomus/Hy4-flash-exlr8-k2-k3-k4) @ `8859e4587d6532679184d28d46f733b74de1c25f`
 - **Base model:** [tencent/Hy4-flash](https://huggingface.co/tencent/Hy4-flash) @ `9176bbc78c63892caa2ffc4d580c860f7f93c615`
-- **Engine:** stock [kindlingai/gr8](https://github.com/kindlingai/gr8) **`v1.5.0`** (`ghcr.io/kindlingai/gr8:v1.5.0@sha256:6d40ab08ad3de8c51571b6ab55ea20df5865e7e2adee0c3be259b5b814f50c16`, multi-arch `linux/amd64` `sm_120a` + `linux/arm64` `sm_121a`). No fork, no patches.
+- **Engine:** stock [kindlingai/gr8](https://github.com/kindlingai/gr8) **`v1.5.0`** (`ghcr.io/kindlingai/gr8:v1.5.0@sha256:6d40ab08ad3de8c51571b6ab55ea20df5865e7e2adee0c3be259b5b814f50c16`, multi-arch `linux/amd64` `sm_120a` + `linux/arm64` `sm_121a`) for text-only serving. Native multimodal vision (`GR8_HY4_VISION=1`) and `v3` TP=2 CUDA-Graph / single-graph DFly2 speedups are upstreamed in [kindlingai/gr8#657](https://github.com/kindlingai/gr8/pull/657) (`./hy4 init <target> [profile] --vision` + `./hy4 smoke --vision` once using a PR #657 / post-`v1.5.0` image).
 - **License:** recipe scripts/docs are Apache-2.0 ([LICENSE](LICENSE)); model weights are governed by the **Tencent Hy License, Version 1.0** (see [NOTICE](NOTICE)). Not affiliated with or endorsed by Tencent or Kindling AI.
 
 ## Quick Start
@@ -44,7 +44,16 @@ AI agents: read [AGENTS.md](AGENTS.md) for the full step-by-step install and ver
 | **2× DGX Sparks / GB10** (`TP=2`, RoCE) | `quality` *(default)* | `k4`, FP8 KV, DFly2 | **8× 1M** | `121.5 / 123.79 GiB`/node (0 swap) | **ALL-K4**, `45.53` tok/s mean DFly2 (peak `58.98`), `84.99 agg` at 8× 1M, `29 s` boot |
 | **2× DGX Sparks / GB10** (`TP=2`, RoCE) | `int4-12x1m` | `k4`, INT4 KV, DFly2 | **12× 1M** | `121.31 / 123.79 GiB`/node (0 swap) | `87.16 agg tok/s` at 12× 1M, `121.54 agg` at 4K S=8, 0 swap |
 
-## Measured Real-Silicon Performance (`gr8` v2, Full 78.68 GiB NVMe Engram + `io_uring`)
+## Measured Real-Silicon Performance (Full 78.68 GiB NVMe Engram + `io_uring`)
+
+### `gr8` `v3` ([kindlingai/gr8#657](https://github.com/kindlingai/gr8/pull/657): Native Vision `GR8_HY4_VISION=1` + TP=2 CUDA Graphs + Single-Graph DFly2) — Interleaved ABBA
+
+| Target | Decode S=1 (4K Graph) | Decode S=1 (DFly2 `K=5`, real prompt) | Decode S=1 @ 1M (w/ Vision) | Decode @ 8× 1M (w/ Vision) | Prefill (4K `c=512` / 16K `c=1024` / `c=2048`) |
+|---|---:|---:|---:|---:|---|
+| **1× DGX Spark** (`k4`) | **`20.03 tok/s`** (`+2.4%`) | **`41.16 tok/s`** (`+13.4%` vs `36.29` v2) | **`17.61 tok/s`** | — | **`754.8`** / **`851.1`** / — tok/s |
+| **2× DGX Sparks** (`k4`, `TP=2`) | **`32.74 tok/s`** (`+18.6%` vs `27.60` v2) | **`62.36 tok/s`** (`+16.2%` vs `53.67` v2) | **`25.30 tok/s`** (`+13.4%`) | **`90.24 agg`** (`+6.2%`, 0 swap) | **`1,228.6`** / **`1,428.6`** / **`1,508.0`** tok/s |
+
+### `gr8` `v2` (`v1.5.0` text-only baseline, incl. RTX PRO 6000 `sm_120a`)
 
 | Target | Decode S=1 (4K Graph) | Decode S=1 (Real-Prompt DFly2 `K=5`) | Decode S=1 @ 1M | Prefill (4K / 16K / 64K) | Greedy Parity (`96` tok) |
 |---|---:|---|---:|---|---|
@@ -77,11 +86,11 @@ Evaluated with zero document overlap against the 2,000,896-token calibration set
 
 | Command | Action |
 |---|---|
-| `./hy4 init <target> [profile]` | Generate `.env` for `1x-pro6000`, `1x-spark`, or `2x-spark` |
+| `./hy4 init <target> [profile] [--vision]` | Generate `.env` for `1x-pro6000`, `1x-spark`, or `2x-spark` (`--vision` enables `GR8_HY4_VISION=1` for PR #657 / post-`v1.5.0` builds) |
 | `./fetch` | Verify pins, fetch rank weights (`gr8 prepare`), and download/verify the 4 Engram tables |
 | `./fetch --print` / `--check` | Print or validate pinned `MODEL` and `GR8_IMAGE` |
 | `./hy4 check-env` | Validate `.env` syntax, duplicate keys, and `EXTRA_ENV` placement |
 | `./hy4 up [--no-watch]` | Pull/start container and watch boot health (stops immediately on restart loop) |
-| `./hy4 smoke [URL]` | Run `gr8`'s `smoketest/hy4.sh` (models check, greedy math `17*23=391`, determinism, 4-session batch) |
+| `./hy4 smoke [--vision] [URL]` | Run `gr8`'s `smoketest/hy4.sh` (`--vision` runs a live multimodal image check when `GR8_HY4_VISION=1` is enabled) |
 | `./hy4 status` / `health` / `show-config` / `logs` / `error` | Inspect running `gr8 hy4` service |
 | `./hy4 down` | Stop cluster cleanly and remove container |
