@@ -26,12 +26,12 @@ On every participating box (1 box for `1x-pro6000` or `1x-spark`; both boxes for
 Generate `.env` for the target hardware:
 
 ```bash
-# Pick one (vision + DFly2 are on by default; --no-vision = text only):
+# Pick one (vision is on by default with DFly2 off; --no-vision = text only with DFly2 on):
 ./hy4 init 1x-pro6000          # default: k4, 1x1M FP8 (also: fp8-2x1m = bit350 2x1M FP8)
 ./hy4 init 1x-spark            # default: k4, 3x1M FP8 (also: max-fp8)
 ./hy4 init 2x-spark            # default: k4, 8x1M FP8
 # The pinned image is gr8 v1.5.0 + kindlingai/gr8#657 (1cae5dd5): native vision and the S2 DFly2 fix.
-# HY4_DFLY=0 ./hy4 init ... turns the built-in DFly2 drafter off.
+# DFly2 + vision corrupts image answers on this build, so init turns DFly2 off when vision is on. HY4_DFLY=0|1 forces it.
 # INT4-KV profiles (k4-2x1m, max-conc, int4-5x1m, int4-6x1m, int4-12x1m) need an INT4-KV gr8 build:
 # gr8 builds hy4 with FP8 KV only, so ./hy4 init refuses them unless HY4_ALLOW_INT4=1.
 ```

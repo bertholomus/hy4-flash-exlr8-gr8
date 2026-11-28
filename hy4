@@ -132,8 +132,10 @@ USAGE
       return 2
       ;;
   esac
-  # HY4_DFLY=0 turns the built-in DFly2 drafter off (stock gr8 v1.5.0 S2 aborts with it on; the pinned #657 build does not).
-  [ "${HY4_DFLY:-1}" = 1 ] || dfly=0
+  # DFly2 + vision on the pinned #657 build (1cae5dd5) corrupts answers about real images (text/shape images decode as
+  # "....."; verified 2026-11-28), so DFly2 is off whenever vision is on. --no-vision keeps DFly2 on; HY4_DFLY=0|1 forces it.
+  [ "$vision" = 1 ] && dfly=0
+  case "${HY4_DFLY:-}" in 0) dfly=0 ;; 1) dfly=1 ;; esac
   # gr8 builds hy4 with an FP8 KV cache only (v1.5.0 and #657: scripts/build.sh BUILD_INT4=0 for hy4),
   # so INT4-KV profiles cannot start on the pinned image. They stay here for an INT4-KV gr8 build.
   if [ "$kv" = int4 ] && [ "${HY4_ALLOW_INT4:-0}" != 1 ]; then
@@ -272,28 +274,24 @@ cmd_smoke() {
 import base64, json, struct, sys, urllib.request, zlib
 
 url = sys.argv[1].rstrip("/")
-w, h = 128, 128
-raw = b"".join(b"\x00" + bytes([230, 20, 20]) * w for _ in range(h))
-def chunk(tag, data):
-    return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
-png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b"")
-b64 = "data:image/png;base64," + base64.b64encode(png).decode("ascii")
+# 448x168 grayscale PNG with the text "HY4 SEES 731" (a solid-colour image does not catch broken image attention).
+b64 = "data:image/png;base64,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"
 body = {
     "model": "hy4-flash",
     "messages": [{"role": "user", "content": [
         {"type": "image_url", "image_url": {"url": b64}},
-        {"type": "text", "text": "What single color fills this image? Answer in one word."},
+        {"type": "text", "text": "What number is written in this image? Answer with just the number."},
     ]}],
     "temperature": 0.0,
-    "max_tokens": 96,
-    "chat_template_kwargs": {"enable_thinking": False},
+    "max_tokens": 400,
 }
 req = urllib.request.Request(f"{url}/v1/chat/completions", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
-with urllib.request.urlopen(req, timeout=120) as r:
+with urllib.request.urlopen(req, timeout=180) as r:
     data = json.loads(r.read().decode())
 txt = (data["choices"][0]["message"].get("content") or "").strip()
-print(f"vision_smoke: {txt!r}")
-assert "red" in txt.lower(), f"expected red, got {txt!r}"
+final = txt.split("</think:opensource>")[-1].strip()
+print(f"vision_smoke: {final[-120:]!r}")
+assert "731" in final, f"expected 731 in the answer, got {final[-200:]!r}"
 print("HY4_VISION_SMOKE: PASS")
 PY
     return 0
