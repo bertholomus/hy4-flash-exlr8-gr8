@@ -1,5 +1,7 @@
 # Hy4-flash EXLR8 — `gr8` Recipe (1× RTX PRO 6000, 1× DGX Spark, 2× DGX Sparks)
 
+**A [KindlingAI](https://github.com/kindlingai) recipe**, served by our [gr8](https://github.com/kindlingai/gr8) engine with our exlr8 weights. KindlingAI is Matt Mastracci ([@mmastrac](https://x.com/mmastrac)), Chuck ([@ck2084](https://x.com/ck2084)), Steve ([@coffeedev](https://x.com/coffeedev)) and Albert Lee ([@bertholomusai](https://x.com/bertholomusai)).
+
 > Install https://github.com/bertholomus/hy4-flash-exlr8-gr8 on my RTX PRO 6000 (or DGX Spark / 2× DGX Sparks). Follow its AGENTS.md exactly.
 
 Turnkey [gr8](https://github.com/kindlingai/gr8) recipe for serving [tencent/Hy4-flash](https://huggingface.co/tencent/Hy4-flash) at its full advertised **1M (`1,048,576`) context** with **ALL-K4** routed & shared experts, **Blackwell MXFP8** dense linears, **FP8/INT4 KV cache**, **5-segment CUDA Graphs**, the **built-in 0.85B DFly2 speculative drafter (`K=5`)**, **native HYV4Flash BF16 vision tower (`dense/vision-bf16.safetensors`, `890 MiB`)**, and **78.68 GiB lossless FP8 NVMe Engram (`io_uring`)**.
