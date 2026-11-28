@@ -12,4 +12,5 @@ Tencent Hy License, Version 1.0 (included in the weights repository as LICENSE).
 Inference is performed by stock kindlingai/gr8 (MIT License):
 https://github.com/kindlingai/gr8
 
-Not affiliated with or endorsed by Tencent or Kindling AI.
+Built by KindlingAI (Matt Mastracci, Chuck, Steve) and Bertholomus AI.
+Not affiliated with or endorsed by Tencent.

@@ -7,7 +7,8 @@ Turnkey [gr8](https://github.com/kindlingai/gr8) recipe for serving [tencent/Hy4
 - **Weights (incl. native vision tower):** [bertholomus/Hy4-flash-exlr8-k2-k3-k4](https://huggingface.co/bertholomus/Hy4-flash-exlr8-k2-k3-k4) @ `8859e4587d6532679184d28d46f733b74de1c25f`
 - **Base model:** [tencent/Hy4-flash](https://huggingface.co/tencent/Hy4-flash) @ `9176bbc78c63892caa2ffc4d580c860f7f93c615`
 - **Engine:** stock [kindlingai/gr8](https://github.com/kindlingai/gr8) **`v1.5.0`** (`ghcr.io/kindlingai/gr8:v1.5.0@sha256:6d40ab08ad3de8c51571b6ab55ea20df5865e7e2adee0c3be259b5b814f50c16`, multi-arch `linux/amd64` `sm_120a` + `linux/arm64` `sm_121a`) for text-only serving. Native multimodal vision (`GR8_HY4_VISION=1`) and `v3` TP=2 CUDA-Graph / single-graph DFly2 speedups are upstreamed in [kindlingai/gr8#657](https://github.com/kindlingai/gr8/pull/657) (`./hy4 init <target> [profile] --vision` + `./hy4 smoke --vision` once using a PR #657 / post-`v1.5.0` image).
-- **License:** recipe scripts/docs are Apache-2.0 ([LICENSE](LICENSE)); model weights are governed by the **Tencent Hy License, Version 1.0** (see [NOTICE](NOTICE)). Not affiliated with or endorsed by Tencent or Kindling AI.
+- **Built by:** KindlingAI: Matt Mastracci ([@mmastrac](https://x.com/mmastrac)), Chuck ([@ck2084](https://x.com/ck2084)), Steve ([@coffeedev](https://x.com/coffeedev)) and Bertholomus AI. gr8 engine, exlr8 weights and this recipe.
+- **License:** recipe scripts/docs are Apache-2.0 ([LICENSE](LICENSE)); model weights are governed by the **Tencent Hy License, Version 1.0** (see [NOTICE](NOTICE)). Not affiliated with or endorsed by Tencent.
 
 ## Quick Start
 
