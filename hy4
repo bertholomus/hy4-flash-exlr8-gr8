@@ -131,6 +131,10 @@ USAGE
       return 2
       ;;
   esac
+  # Stock gr8 v1.5.0 S2 serving aborts with "step outside session run" after a few requests when the built-in DFly2
+  # drafter is on, so DFly2 is off on the pinned image. HY4_DFLY=1 turns it back on for a gr8 build with the S2 DFly2
+  # fix (kindlingai/gr8#657 carries one; we have yet to test it against this crash).
+  [ "${HY4_DFLY:-0}" = 1 ] || dfly=0
   # Stock gr8 v1.5.0 builds hy4 with an FP8 KV cache only (tools/launch/options.py: "--kv-format int4: hy4 has an
   # fp8 KV build only"), so INT4-KV profiles cannot start on the pinned image. They stay here for an INT4-KV gr8 build.
   if [ "$kv" = int4 ] && [ "${HY4_ALLOW_INT4:-0}" != 1 ]; then

@@ -90,6 +90,12 @@ case "${1:-}" in
     ./hy4 check-env || exit 2
     echo "fetch: preparing this box's rank shards from pinned release via gr8 prepare..."
     "$DOCKER" compose run --rm gr8 prepare
+    # gr8 v1.5.0 prepare leaves the shared-expert tensors of each expert file as zeros (garbage output); fill them.
+    pin=$(env_get MODEL)
+    repo=${pin#https://huggingface.co/}; rev=${repo##*@}; repo=${repo%@*}
+    echo "fetch: filling shared-expert tensors from $repo@${rev:0:12}..."
+    "$DOCKER" compose run --rm -T --entrypoint /usr/bin/python3 gr8 - \
+      "/var/lib/gr8/cache/hf/${repo%%/*}--${repo#*/}/$rev" "$repo" "$rev" < scripts/fill_shared.py || exit 1
     fetch_engram
     echo "fetch: complete. Next: ./hy4 up"
     ;;

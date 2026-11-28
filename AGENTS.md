@@ -27,9 +27,11 @@ Generate `.env` for the target hardware:
 
 ```bash
 # Pick one (add --vision when using kindlingai/gr8#657 or a post-v1.5.0 image with GR8_HY4_VISION=1):
-./hy4 init 1x-pro6000          # default: k4, 1x1M FP8 + DFly2 (also: fp8-2x1m = bit350 2x1M FP8)
-./hy4 init 1x-spark            # default: k4, 3x1M FP8 + DFly2 (also: max-fp8)
-./hy4 init 2x-spark            # default: k4, 8x1M FP8 + DFly2
+./hy4 init 1x-pro6000          # default: k4, 1x1M FP8 (also: fp8-2x1m = bit350 2x1M FP8)
+./hy4 init 1x-spark            # default: k4, 3x1M FP8 (also: max-fp8)
+./hy4 init 2x-spark            # default: k4, 8x1M FP8
+# DFly2 (built-in drafter) is OFF on gr8 v1.5.0: its S2 serving aborts ("step outside session run") with DFly2 on.
+# HY4_DFLY=1 ./hy4 init ... turns it on for a gr8 build that carries the S2 DFly2 fix (e.g. kindlingai/gr8#657).
 # INT4-KV profiles (k4-2x1m, max-conc, int4-5x1m, int4-6x1m, int4-12x1m) need an INT4-KV gr8 build:
 # gr8 v1.5.0 builds hy4 with FP8 KV only, so ./hy4 init refuses them unless HY4_ALLOW_INT4=1.
 ```
@@ -57,6 +59,7 @@ On every box:
 
 This runs:
 1. `docker compose run --rm gr8 prepare` — downloads and SHA-256 verifies only this box's TP rank shards, index slices, dense/vocab/DFly2 files, manifests, and tokenizer.
+   Then `scripts/fill_shared.py` writes the shared-expert tensors of every expert file from the pinned release: gr8 v1.5.0 `prepare` leaves them as zeros, and the model then answers with garbage.
 2. `python3 scripts/fetch_engram.py` — downloads and LFS SHA-256 verifies the 4 lossless FP8 Engram tables (`exlr8-engram-L{001,011,021,031}.bin`, 78.68 GiB total) into `GR8_ENGRAM`. Resumes automatically if interrupted.
 
 Verify all 4 Engram files exist before starting:
