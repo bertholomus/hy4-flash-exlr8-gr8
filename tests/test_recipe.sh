@@ -51,9 +51,9 @@ for spec in \
   HY4_ENV_FILE="$envf" ./fetch --check >/dev/null
 done
 
-# Vision is on by default; --no-vision turns it off
+# Vision is on by default with DFly2 on (8c78640c fix); --no-vision turns vision off
 HY4_ENV_FILE="$tmpdir/def_vis.env" ./hy4 init 1x-pro6000 >/dev/null
-grep -q 'GR8_HY4_VISION=1' "$tmpdir/def_vis.env" && grep -q 'GR8_HY4_DFLY=0' "$tmpdir/def_vis.env"
+grep -q 'GR8_HY4_VISION=1' "$tmpdir/def_vis.env" && grep -q 'GR8_HY4_DFLY=1' "$tmpdir/def_vis.env"
 HY4_ENV_FILE="$tmpdir/novis.env" ./hy4 init 1x-pro6000 fp8-2x1m --no-vision >/dev/null
 ! grep -q 'GR8_HY4_VISION' "$tmpdir/novis.env" && grep -q 'GR8_HY4_DFLY=1' "$tmpdir/novis.env"
 # Vision flag generation check
