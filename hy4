@@ -19,6 +19,14 @@ MODEL_PIN='https://huggingface.co/bertholomus/Hy4-flash-exlr8-k2-k3-k4@e912bec09
 IMAGE_PIN='ghcr.io/bertholomus/gr8:beta-hy4-vision-418449ba@sha256:5294027477cf99240f8ba6802ea8091d36cff1aeda26c96592cec4460591dd69'
 SUPERVISOR_LOG=/var/lib/gr8/home/out/supervisor.log
 
+# In-container path of one width manifest of the pinned model (gr8 accepts a manifest path as VARIANT).
+manifest_path() {
+  local repo=${MODEL_PIN#https://huggingface.co/}
+  local rev=${repo##*@}
+  repo=${repo%@*}
+  echo "/var/lib/gr8/cache/hf/${repo%%/*}--${repo#*/}/$rev/manifests/exlr8-manifest-$1.json"
+}
+
 # Plain GR8_* names allowed at top level of .env (gr8 launcher options + compose.yaml paths).
 PLAIN_GR8_OK=" GR8_MODEL GR8_WORK_DIR GR8_IMAGE GR8_STOP_GRACE GR8_CACHE GR8_HOME GR8_ENGRAM "
 
@@ -84,8 +92,9 @@ cmd_init() {
       note="1x RTX PRO 6000: ALL-K4 + MXFP8 + INT4-KV + DFly2 (2x 1M, 88.71/95.04 GiB, 85.49 agg tok/s)"
       ;;
     1x-pro6000:fp8-2x1m)
-      tp=1; variant=bit350; kv=fp8; sess=2; pool=2097152; dfly=1; cache_mb=2048
-      note="1x RTX PRO 6000: bit350 + MXFP8 + FP8-KV + DFly2 (2x 1M, ~86.06/95.04 GiB, 86.99 agg tok/s)"
+      # bit350-v2 (Hessian-weighted v2 mix, NLL 3.3197) is not a named gr8 variant; gr8 takes its manifest path.
+      tp=1; variant=$(manifest_path bit350-v2); kv=fp8; sess=2; pool=2097152; dfly=1; cache_mb=2048
+      note="1x RTX PRO 6000: bit350-v2 + MXFP8 + FP8-KV + DFly2 (2x 1M, ~86.06/95.04 GiB, 86.99 agg tok/s)"
       ;;
     1x-pro6000:max-conc)
       tp=1; variant=k3; kv=int4; sess=4; pool=4194304; dfly=1; cache_mb=2048
@@ -122,7 +131,7 @@ cmd_init() {
 Usage: ./hy4 init <target> [profile]
 
 Targets and profiles:
-  1x-pro6000  quality (default, k4 1x1M FP8+DFly2) | fp8-2x1m (bit350 2x1M FP8+DFly2)
+  1x-pro6000  quality (default, k4 1x1M FP8+DFly2) | fp8-2x1m (bit350-v2 2x1M FP8+DFly2)
               INT4-KV build only: k4-2x1m (k4 2x1M INT4) | max-conc (k3 4x1M INT4)
   1x-spark    quality (default, k4 3x1M FP8+DFly2) | max-fp8 (k4 4x1M FP8)
               INT4-KV build only: int4-5x1m (k4 5x1M INT4+DFly2) | int4-6x1m (k4 6x1M INT4)
@@ -133,7 +142,7 @@ USAGE
       ;;
   esac
   # DFly2 + vision on the #657 build 1cae5dd5 corrupted answers about real images (text/shape images decoded as
-  # "....."; verified 2026-11-28; not re-tested on 418449ba), so DFly2 is off whenever vision is on. --no-vision keeps DFly2 on; HY4_DFLY=0|1 forces it.
+  # "....."; verified 2026-11-28; 418449ba re-test: 2 of 4 thinking-on image answers ran to the token limit), so DFly2 is off whenever vision is on. --no-vision keeps DFly2 on; HY4_DFLY=0|1 forces it.
   [ "$vision" = 1 ] && dfly=0
   case "${HY4_DFLY:-}" in 0) dfly=0 ;; 1) dfly=1 ;; esac
   # gr8 builds hy4 with an FP8 KV cache only (v1.5.0 and #657: scripts/build.sh BUILD_INT4=0 for hy4),
