@@ -16,7 +16,7 @@ WATCH_S=${HY4_WATCH_S:-120}
 POLL_S=${HY4_POLL_S:-5}
 DOCKER=${DOCKER:-docker}
 MODEL_PIN='https://huggingface.co/bertholomus/Hy4-flash-exlr8-k2-k3-k4@e912bec09aaa446350b2074ebcce7ff62fcb5a2e'
-IMAGE_PIN='ghcr.io/bertholomus/gr8:beta-hy4-vision-1cae5dd5@sha256:e1a317d0e1dd62c0faa7c2bb32c4d32af88cb31edab30fbb9c11ab17bc1ed31a'
+IMAGE_PIN='ghcr.io/bertholomus/gr8:beta-hy4-vision-418449ba@sha256:5294027477cf99240f8ba6802ea8091d36cff1aeda26c96592cec4460591dd69'
 SUPERVISOR_LOG=/var/lib/gr8/home/out/supervisor.log
 
 # Plain GR8_* names allowed at top level of .env (gr8 launcher options + compose.yaml paths).
@@ -132,8 +132,8 @@ USAGE
       return 2
       ;;
   esac
-  # DFly2 + vision on the pinned #657 build (1cae5dd5) corrupts answers about real images (text/shape images decode as
-  # "....."; verified 2026-11-28), so DFly2 is off whenever vision is on. --no-vision keeps DFly2 on; HY4_DFLY=0|1 forces it.
+  # DFly2 + vision on the #657 build 1cae5dd5 corrupted answers about real images (text/shape images decoded as
+  # "....."; verified 2026-11-28; not re-tested on 418449ba), so DFly2 is off whenever vision is on. --no-vision keeps DFly2 on; HY4_DFLY=0|1 forces it.
   [ "$vision" = 1 ] && dfly=0
   case "${HY4_DFLY:-}" in 0) dfly=0 ;; 1) dfly=1 ;; esac
   # gr8 builds hy4 with an FP8 KV cache only (v1.5.0 and #657: scripts/build.sh BUILD_INT4=0 for hy4),
@@ -283,12 +283,13 @@ body = {
         {"type": "text", "text": "What number is written in this image? Answer with just the number."},
     ]}],
     "temperature": 0.0,
-    "max_tokens": 400,
+    "max_tokens": 1024,
+    "reasoning_effort": "none",
 }
 req = urllib.request.Request(f"{url}/v1/chat/completions", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
 with urllib.request.urlopen(req, timeout=180) as r:
     data = json.loads(r.read().decode())
-txt = (data["choices"][0]["message"].get("content") or "").strip()
+txt = (data["choices"][0]["message"].get("content") or "").strip()  # reasoning goes to reasoning_content on the pinned image
 final = txt.split("</think:opensource>")[-1].strip()
 print(f"vision_smoke: {final[-120:]!r}")
 assert "731" in final, f"expected 731 in the answer, got {final[-200:]!r}"

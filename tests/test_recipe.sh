@@ -12,7 +12,7 @@ python3 -m py_compile scripts/fetch_engram.py
 echo "== 2. Pins & fetch --print =="
 pins=$(./fetch --print)
 echo "$pins" | grep -q '^MODEL=https://huggingface.co/bertholomus/Hy4-flash-exlr8-k2-k3-k4@'
-echo "$pins" | grep -q '^GR8_IMAGE=ghcr.io/bertholomus/gr8:beta-hy4-vision-1cae5dd5@sha256:'
+echo "$pins" | grep -q '^GR8_IMAGE=ghcr.io/bertholomus/gr8:beta-hy4-vision-418449ba@sha256:'
 
 echo "== 3. Target/profile generation & check-env =="
 tmpdir=$(mktemp -d)
