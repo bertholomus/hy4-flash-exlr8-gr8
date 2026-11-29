@@ -48,7 +48,7 @@ AI agents: read [AGENTS.md](AGENTS.md) for the full step-by-step install and ver
 | **1× DGX Spark / GB10** (`sm_121a`, 128 GB) | `quality` *(default)* | `k4`, FP8 KV, DFly2 | **3× 1M** | `114.99 / 123.79 GiB` (`11.1 GiB` avail) | **ALL-K4**, 0 swap, `28.63` tok/s mean DFly2 (peak `32.74`), `50 s` boot |
 | **1× DGX Spark / GB10** (`sm_121a`, 128 GB) | `max-fp8` | `k4`, FP8 KV | **4× 1M** | `123.10 / 123.79 GiB` (0 swap) | `43.32 agg tok/s` at 4× 1M (`10.83 tok/s/sess`) |
 | **1× DGX Spark / GB10** (`sm_121a`, 128 GB) | `int4-5x1m` / `int4-6x1m` | `k4`, INT4 KV | **5× / 6× 1M** | `116.77` / `121.35 GiB` (0 swap) | `55.35 agg tok/s` at 6× 1M (`9.22 tok/s/sess`), `53 s` live S2 boot (5×1M + DFly2) |
-| **2× DGX Sparks / GB10** (`TP=2`, RoCE) | `quality` *(default)* | `k4`, FP8 KV, DFly2 | **8× 1M** | `121.5 / 123.79 GiB`/node (0 swap) | **ALL-K4**, `45.53` tok/s mean DFly2 (peak `58.98`), `84.99 agg` at 8× 1M, `29 s` boot |
+| **2× DGX Sparks / GB10** (`TP=2`, RoCE) | `quality` *(default)* | `k4`, FP8 KV, DFly2, Vision | **7× 1M** *(8× `--no-vision`)* | `~114.6 / 123.79 GiB`/node (0 swap) | **ALL-K4**, `57.44` tok/s mean DFly2 (peak `67.90`), `2,118` tok/s `4K` prefill, 4/4 bit-exact parity |
 | **2× DGX Sparks / GB10** (`TP=2`, RoCE) | `int4-12x1m` | `k4`, INT4 KV, DFly2 | **12× 1M** | `121.31 / 123.79 GiB`/node (0 swap) | `87.16 agg tok/s` at 12× 1M, `121.54 agg` at 4K S=8, 0 swap |
 
 ## Measured Real-Silicon Performance (Full 78.68 GiB NVMe Engram + `io_uring`)
@@ -59,7 +59,7 @@ AI agents: read [AGENTS.md](AGENTS.md) for the full step-by-step install and ver
 |---|---:|---:|---:|---:|---|---|
 | **1× RTX PRO 6000** (`k4`, `sm_120a`) | **`71.1 tok/s`** (`+4.5–7.2%` vs v2) | **`108.1–158.9 tok/s`** (`doc977`–`doc979`, `math391` `114.9`) | **`48.02 tok/s`** | — | **`4,860.5`** (`pf=2048`) / **`5,249.5 tok/s`** (`pf=4096`) (**`2.06×`** vs v2) | **`4.9–5.0 ms`** (`110` tok) · **`42.1 ms`** (`792` tok) |
 | **1× DGX Spark** (`k4`, `sm_121a`) | **`20.8 tok/s`** (`+3.5%` vs v3) | **`34.7–41.2 tok/s`** (`doc979` `40.1`, `doc977` `39.5`) | **`17.61 tok/s`** | — | **`1,352.8`** (`pf=2048`) / **`1,369.5 tok/s`** (`pf=2048`) (**`1.87×`** vs v2) | **`7.0–24.6 ms`** (BF16 TC) |
-| **2× DGX Sparks** (`k4`, `TP=2`, `v3`) | **`32.74 tok/s`** (`+18.6%` vs v2) | **`62.36 tok/s`** (`+16.2%` vs v2) | **`25.30 tok/s`** (`+13.4%`) | **`90.24 agg`** (`+6.2%`, 0 swap) | **`1,228.6`** / **`1,428.6`** / **`1,508.0`** tok/s (`v3` baseline) | **`7.0–24.6 ms`** (BF16 TC) |
+| **2× DGX Sparks** (`k4`, `TP=2`, RoCE) | **`33.26 tok/s`** (`32.96–33.55`, `+21.2%` vs v2) | **`48.70–67.90 tok/s`** (`57.44` mean, `doc979` `67.90`, `+26.2%` vs v2) | **`25.30 tok/s`** (`+13.4%`) | **`121.7–124.9 agg`** (`S=4` 4K) · **`90.24`** (`8×1M`) | **`2,118.1`** (`4K pf=2048`, **`1.88×`** vs v2) / **`2,082.1`** (`16K pf=2048`) / **`2,148.5 tok/s`** (`pf=4096`) | **`7.0–24.6 ms`** (BF16 TC) |
 
 ### Earlier v2 engine (text-only baseline, incl. RTX PRO 6000 `sm_120a`)
 

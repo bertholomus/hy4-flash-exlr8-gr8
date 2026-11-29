@@ -117,9 +117,15 @@ cmd_init() {
       note="1x DGX Spark: ALL-K4 + MXFP8 + INT4-KV (6x 1M, 121.35/123.79 GiB, 55.35 agg tok/s, 0 swap)"
       ;;
     2x-spark:quality)
-      tp=2; peers="192.0.2.1,192.0.2.2"; variant=k4; kv=fp8; sess=8; pool=8388608; dfly=1; cache_mb=2048
+      tp=2; peers="192.0.2.1,192.0.2.2"; variant=k4; kv=fp8; dfly=1; cache_mb=2048
+      if [ "$vision" = 1 ]; then
+        sess=7; pool=7340032
+        note="2x DGX Sparks (TP=2): ALL-K4 + MXFP8 + FP8-KV + DFly2 + Vision (7x 1M, ~114.6/123.79 GiB, 2,118 tok/s 4K pf, 67.9 peak DFly2, 0 swap)"
+      else
+        sess=8; pool=8388608
+        note="2x DGX Sparks (TP=2): ALL-K4 + MXFP8 + FP8-KV + DFly2, text-only (8x 1M, 121.5/123.79 GiB, 0 swap)"
+      fi
       roce_block=$'IPS=198.51.100.1,198.51.100.2\nIPS2=203.0.113.1,203.0.113.2\n'
-      note="2x DGX Sparks (TP=2): ALL-K4 + MXFP8 + FP8-KV + DFly2 (8x 1M, 84.99 agg tok/s, 29 s boot, 0 swap)"
       ;;
     2x-spark:int4-12x1m)
       tp=2; peers="192.0.2.1,192.0.2.2"; variant=k4; kv=int4; sess=12; pool=12582912; dfly=1; cache_mb=2048
@@ -135,7 +141,7 @@ Targets and profiles:
               INT4 KV: k4-2x1m (k4 2x1M INT4) | max-conc (k3 4x1M INT4)
   1x-spark    quality (default, k4 3x1M FP8+DFly2) | max-fp8 (k4 4x1M FP8)
               INT4 KV: int4-5x1m (k4 5x1M INT4+DFly2) | int4-6x1m (k4 6x1M INT4)
-  2x-spark    quality (default, k4 8x1M FP8+DFly2)
+  2x-spark    quality (default, k4 7x1M FP8+DFly2+Vision; 8x1M --no-vision)
               INT4 KV: int4-12x1m (k4 12x1M INT4)
 USAGE
       return 2
@@ -160,7 +166,7 @@ CAP=1048576
 SESS=$sess
 CHUNK=8
 
-EXTRA_ARGS=--engram /var/lib/gr8/engram --pool-rows $pool --prefill 512
+EXTRA_ARGS=--engram /var/lib/gr8/engram --pool-rows $pool --prefill 2048
 EXTRA_ENV=GR8_HY4_MX8_DENSE=1 GR8_HY4_DFLY=$dfly GR8_HY4_DFLY_TOKENS=5 GR8_HY4_GRAPHS=1 GR8_HY4_ENGRAM_CACHE_MB=$cache_mb$extra_vis
 
 GR8_ENGRAM=./engram
