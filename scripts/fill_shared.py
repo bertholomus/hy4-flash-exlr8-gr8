@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fill the shared-expert tensors of every cached expert file from the pinned Hugging Face release.
 
-Stock gr8 v1.5.0 `prepare` (hy4) fetches the routed-expert byte ranges of experts/exlr8-layer-NNN.kK.safetensors but
+gr8 `prepare` (hy4; v1.5.0 base, still in our build) fetches the routed-expert byte ranges of experts/exlr8-layer-NNN.kK.safetensors but
 leaves the shared-expert tensors (shared.trellis.*, the last ~7 MiB of each file) as zeros, and the model then
 decodes garbage. This writes those ranges from the pinned revision with HTTP Range requests (about 0.6 GB in total).
 Run by ./fetch inside the gr8 container after prepare:  python3 - <release dir> <repo> <revision> < scripts/fill_shared.py

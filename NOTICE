@@ -9,7 +9,8 @@ are a quantized derivative work of tencent/Hy4-flash
 (commit 9176bbc78c63892caa2ffc4d580c860f7f93c615) and are governed by the
 Tencent Hy License, Version 1.0 (included in the weights repository as LICENSE).
 
-Inference is performed by stock kindlingai/gr8 (MIT License):
+Inference is performed by our gr8 build (MIT License), a fork of kindlingai/gr8:
+https://github.com/bertholomus/gr8 (branch feat/hy4-vision)
 https://github.com/kindlingai/gr8
 
 Built by KindlingAI (Matt Mastracci, Chuck, Steve) and Bertholomus AI.

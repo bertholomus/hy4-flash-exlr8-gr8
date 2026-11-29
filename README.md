@@ -1,6 +1,6 @@
 # Hy4-flash EXLR8 — `gr8` Recipe (1× RTX PRO 6000, 1× DGX Spark, 2× DGX Sparks)
 
-**A [KindlingAI](https://github.com/kindlingai) recipe**, served by our [gr8](https://github.com/kindlingai/gr8) engine with our exlr8 weights. KindlingAI is Matt Mastracci ([@mmastrac](https://x.com/mmastrac)), Chuck ([@ck2084](https://x.com/ck2084)), Steve ([@coffeedev](https://x.com/coffeedev)) and Bertholomus AI ([@bertholomusai](https://x.com/bertholomusai)).
+**A [KindlingAI](https://github.com/kindlingai) recipe**, served by our [gr8](https://github.com/kindlingai/gr8) engine (our Hy4 build: [bertholomus/gr8](https://github.com/bertholomus/gr8)) with our exlr8 weights. KindlingAI is Matt Mastracci ([@mmastrac](https://x.com/mmastrac)), Chuck ([@ck2084](https://x.com/ck2084)), Steve ([@coffeedev](https://x.com/coffeedev)) and Bertholomus AI ([@bertholomusai](https://x.com/bertholomusai)).
 
 > Install https://github.com/bertholomus/hy4-flash-exlr8-gr8 on my RTX PRO 6000 (or DGX Spark / 2× DGX Sparks). Follow its AGENTS.md exactly.
 
@@ -8,11 +8,11 @@ Turnkey [gr8](https://github.com/kindlingai/gr8) recipe for serving [tencent/Hy4
 
 - **Weights (incl. native vision tower):** [bertholomus/Hy4-flash-exlr8-k2-k3-k4](https://huggingface.co/bertholomus/Hy4-flash-exlr8-k2-k3-k4) @ `e912bec09aaa446350b2074ebcce7ff62fcb5a2e`
 - **Base model:** [tencent/Hy4-flash](https://huggingface.co/tencent/Hy4-flash) @ `9176bbc78c63892caa2ffc4d580c860f7f93c615`
-- **Vision on by default (verified 2026-11-28 on 1× RTX PRO 6000, `fp8-2x1m`, through our buddy gateway):** reads text and shapes in real images (e.g. "BUDDY VISION 7", orange square), `HY4_SMOKETEST: ALL PASS`, `HY4_VISION_SMOKE: PASS` (text image), VRAM 87.1 / 95.0 GiB. DFly2 stays on with vision on the pinned `8c78640c` image (the S2 draft-step fix); `HY4_DFLY=0` turns it off. `./fetch` also fills the shared-expert tensors that gr8 `prepare` leaves as zeros (without that fill the model answers with garbage).
-- **Native Vision + DFly2 + Blackwell Prefill Overhaul (verified 2026-11-28 on 1× RTX PRO 6000 & 1× DGX Spark):** measured on [kindlingai/gr8#657](https://github.com/kindlingai/gr8/pull/657) head `e9361ddb` (the pinned `8c78640c` image includes this prefill work). Verified on `k4` 1×1M (`pf=2048`, `slots=4`, full 78.68 GiB NVMe Engram): `HY4_SMOKETEST: ALL PASS`, **5/5 live Native Vision checks PASS** (incl. TrueType OCR, multi-image, and `1024×768` non-square 3D M-RoPE with bit-exact repeat determinism; vision tower `4.9–5.0 ms` at `320×320` and `42.1 ms` at `1024×768`), VRAM `90.9 / 95.0 GiB`, and **`4,861 tok/s`** (`4K`) / **`5,250 tok/s`** (`16K`) prefill on 1× Pro 6000 (`1,353` / `1,370 tok/s` on 1× DGX Spark).
-- **Engine:** [kindlingai/gr8](https://github.com/kindlingai/gr8) `v1.5.0` + [kindlingai/gr8#657](https://github.com/kindlingai/gr8/pull/657) (native HYV4Flash vision tower, S2 DFly2 fix, Blackwell prefill overhaul, Hy4 chat dialect, runtime INT4 KV, DFly2 + vision fix), built by gr8's own CI at head `8c78640c` on the [bertholomus/gr8](https://github.com/bertholomus/gr8) fork: `ghcr.io/bertholomus/gr8:beta-hy4-vision-8c78640c@sha256:7e9868856f8f8a3e20a5933d38f0bf0aa6eb74e76bbe3b5fec5c8cdfe752ca6f` (multi-arch `linux/amd64` `sm_120a` + `linux/arm64` `sm_121a`). Stock `v1.5.0`/`v1.6.0` images have no Hy4 vision.
-- **Tool calls and reasoning (verified 2026-11-28 on 1× RTX PRO 6000, `fp8-2x1m`, images `418449ba` and `8c78640c`):** the new Hy4 chat dialect returns tool calls as structured `tool_calls` (`finish_reason=tool_calls`, JSON arguments, streaming and parallel calls) and puts thinking in `reasoning_content`, so no raw `<tool_call:opensource>` or `</think:opensource>` tags reach `content`. Thinking off works with `reasoning_effort: "none"` or `enable_thinking: false`.
-- **DFly2 + vision and INT4 KV (verified 2026-11-28 on 1× RTX PRO 6000, image `8c78640c`, vision + DFly2 on):** `fp8-2x1m` (`bit350-v2`, FP8 KV, 2× 1M): 30/30 real-image checks, ~64 / ~138 / ~105 tok/s on story / code / list prompts, `87.36 / 94.97 GiB`. `k4-2x1m` (INT4 KV, 2× 1M): 6/6, up to 145.9 tok/s, `90.01 GiB`. `max-conc` (`k3`, INT4 KV, 4× 1M): 6/6, 4-way concurrent decode 184.9 agg tok/s, `83.37 GiB`. `HY4_SMOKETEST: ALL PASS` on all three. `fp8-2x1m` re-checked on a live serving lane: 18/18 real-image checks, 6/6 longer image answers, structured tool calls.
+- **Engine (our build, no upstream release needed):** our gr8 build from [bertholomus/gr8](https://github.com/bertholomus/gr8) branch [`feat/hy4-vision`](https://github.com/bertholomus/gr8/tree/feat/hy4-vision) at `8c78640c` (gr8 `v1.5.0` base + our Hy4 work: native HYV4Flash vision tower, Blackwell prefill overhaul, single-graph DFly2, TP=2 CUDA Graphs, Hy4 chat dialect, runtime INT4 KV, DFly2 + vision fix), built by gr8's own CI: `ghcr.io/bertholomus/gr8:beta-hy4-vision-8c78640c@sha256:7e9868856f8f8a3e20a5933d38f0bf0aa6eb74e76bbe3b5fec5c8cdfe752ca6f` (public, multi-arch `linux/amd64` `sm_120a` + `linux/arm64` `sm_121a`). The recipe pulls this image; nothing waits on a gr8 release or PR merge. Stock gr8 images do not have this Hy4 work.
+- **What this build serves (verified 2026-11-28 on 1× RTX PRO 6000, `fp8-2x1m`: `bit350-v2`, FP8 KV, 2× 1M, vision + DFly2 on, live serving lane):** real-image questions 18/18 and 6/6 longer image answers; structured `tool_calls` (streaming and parallel) with thinking in `reasoning_content`, no raw `<tool_call:opensource>` / `</think:opensource>` tags in `content` (thinking off: `reasoning_effort: "none"` or `enable_thinking: false`); one-request decode ~139 tok/s code / ~105 list / ~64 story; prefill ~3,400 tok/s at 16K with a second request running; `HY4_SMOKETEST: ALL PASS`; `87.36 / 94.97 GiB`.
+- **INT4 KV profiles on this build (verified 2026-11-28, 1× RTX PRO 6000, vision + DFly2 on):** `k4-2x1m` (`k4`, INT4 KV, 2× 1M): 6/6 image checks, up to 145.9 tok/s, `90.01 GiB`. `max-conc` (`k3`, INT4 KV, 4× 1M): 6/6, 4-way concurrent decode 184.9 agg tok/s, `83.37 GiB`. `HY4_SMOKETEST: ALL PASS` on both.
+- **Context with DFly2 on:** the engine reserves 14 guard tokens per session for the drafter, so `/v1/models` reports `max_model_len` `1,048,562` with DFly2 on and `1,048,576` with `HY4_DFLY=0`.
+- **`./fetch`** also fills the shared-expert tensors that gr8 `prepare` leaves as zeros (without that fill the model answers with garbage).
 - **Built by:** KindlingAI: Matt Mastracci ([@mmastrac](https://x.com/mmastrac)), Chuck ([@ck2084](https://x.com/ck2084)), Steve ([@coffeedev](https://x.com/coffeedev)) and Bertholomus AI. gr8 engine, exlr8 weights and this recipe.
 - **License:** recipe scripts/docs are Apache-2.0 ([LICENSE](LICENSE)); model weights are governed by the **Tencent Hy License, Version 1.0** (see [NOTICE](NOTICE)). Not affiliated with or endorsed by Tencent.
 
@@ -29,7 +29,7 @@ cd hy4-flash-exlr8-gr8
 # 2. Fetch this box's rank shards + the 4 lossless FP8 Engram tables (78.68 GiB) onto local NVMe:
 ./fetch
 
-# 3. Boot gr8 (#657 build) and verify end-to-end, text + vision:
+# 3. Boot our pinned gr8 build and verify end-to-end, text + vision:
 ./hy4 up
 ./hy4 smoke
 ```
@@ -53,7 +53,7 @@ AI agents: read [AGENTS.md](AGENTS.md) for the full step-by-step install and ver
 
 ## Measured Real-Silicon Performance (Full 78.68 GiB NVMe Engram + `io_uring`)
 
-### `gr8` PR #657 (`e9361ddb`: Native Vision `GR8_HY4_VISION=1` + Blackwell Prefill Overhaul + Single-Graph DFly2 + TP=2 CUDA Graphs) — Interleaved ABBA
+### Our gr8 build, v3 kernel work (measured at `e9361ddb`, included in the pinned `8c78640c`: Native Vision + Blackwell Prefill Overhaul + Single-Graph DFly2 + TP=2 CUDA Graphs) — Interleaved ABBA
 
 | Target | Decode S=1 (4K Graph) | Decode S=1 (DFly2 `K=5`, real prompt) | Decode S=1 @ 1M (w/ Vision) | Decode @ 8× 1M (w/ Vision) | Prefill (`4K` / `16K`, w/ 78.68 GiB Engram) | Native Vision Tower |
 |---|---:|---:|---:|---:|---|---|
@@ -61,7 +61,7 @@ AI agents: read [AGENTS.md](AGENTS.md) for the full step-by-step install and ver
 | **1× DGX Spark** (`k4`, `sm_121a`) | **`20.8 tok/s`** (`+3.5%` vs v3) | **`34.7–41.2 tok/s`** (`doc979` `40.1`, `doc977` `39.5`) | **`17.61 tok/s`** | — | **`1,352.8`** (`pf=2048`) / **`1,369.5 tok/s`** (`pf=2048`) (**`1.87×`** vs v2) | **`7.0–24.6 ms`** (BF16 TC) |
 | **2× DGX Sparks** (`k4`, `TP=2`, `v3`) | **`32.74 tok/s`** (`+18.6%` vs v2) | **`62.36 tok/s`** (`+16.2%` vs v2) | **`25.30 tok/s`** (`+13.4%`) | **`90.24 agg`** (`+6.2%`, 0 swap) | **`1,228.6`** / **`1,428.6`** / **`1,508.0`** tok/s (`v3` baseline) | **`7.0–24.6 ms`** (BF16 TC) |
 
-### `gr8` `v2` (`v1.5.0` text-only baseline, incl. RTX PRO 6000 `sm_120a`)
+### Earlier v2 engine (text-only baseline, incl. RTX PRO 6000 `sm_120a`)
 
 | Target | Decode S=1 (4K Graph) | Decode S=1 (Real-Prompt DFly2 `K=5`) | Decode S=1 @ 1M | Prefill (4K / 16K / 64K) | Greedy Parity (`96` tok) |
 |---|---:|---|---:|---|---|
@@ -87,7 +87,7 @@ Evaluated with zero document overlap against the 2,000,896-token calibration set
 ## Storage & Engram Notes
 
 - Place `GR8_ENGRAM` (78.68 GiB) and `GR8_CACHE` on **local NVMe** — do not serve Engram over NFS or spinning disks. With local NVMe and `seccomp=unconfined` (already enabled in `compose.yaml`), `g6m4_hy4` uses native `O_DIRECT` + `io_uring`, keeping Engram I/O at `0.03–0.43 ms/step` during decode.
-- **Engine knobs rule:** `GR8_HY4_*` variables must live on the single `EXTRA_ENV` line in `.env` (stock `gr8` drops stray top-level `GR8_*` engine lines). `./hy4 check-env` enforces this automatically.
+- **Engine knobs rule:** `GR8_HY4_*` variables must live on the single `EXTRA_ENV` line in `.env` (the gr8 launcher drops stray top-level `GR8_*` engine lines). `./hy4 check-env` enforces this automatically.
 - **RoCE (`2x-spark`):** `./hy4` automatically layers `compose.roce.yaml` (`/dev/infiniband:/dev/infiniband`) whenever `TP=2` or `/dev/infiniband` is present on the host, while keeping `compose.yaml` clean for single-GPU workstations without InfiniBand.
 
 ## Commands

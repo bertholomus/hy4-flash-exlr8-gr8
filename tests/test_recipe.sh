@@ -34,7 +34,7 @@ for spec in \
   envf="$tmpdir/${target}_${profile}.env"
   case "$profile" in
     k4-2x1m|max-conc|int4-*)
-      # The pinned image (#657 8c78640c) runs hy4 INT4 KV, so INT4-KV profiles must init and write KV_FORMAT=int4.
+      # The pinned image (8c78640c) runs hy4 INT4 KV, so INT4-KV profiles must init and write KV_FORMAT=int4.
       HY4_ENV_FILE="$envf" ./hy4 init "$target" "$profile" >/dev/null
       grep -q '^KV_FORMAT=int4$' "$envf" || { echo "FAIL: $target/$profile must write KV_FORMAT=int4" >&2; exit 1; } ;;
     *) HY4_ENV_FILE="$envf" ./hy4 init "$target" "$profile" >/dev/null ;;

@@ -1,4 +1,4 @@
-# For Agents: Boot Hy4-flash EXLR8 on `gr8` (v1.5.0 + #657: vision, DFly2)
+# For Agents: Boot Hy4-flash EXLR8 on our `gr8` build (vision, DFly2, INT4 KV)
 
 Follow these steps in order and verify each check before moving on. If `compose.yaml` or `./hy4` ever disagrees with this file, follow `compose.yaml` and `./hy4` and tell the user.
 
@@ -30,7 +30,7 @@ Generate `.env` for the target hardware:
 ./hy4 init 1x-pro6000          # default: k4, 1x1M FP8 (also: fp8-2x1m = bit350-v2 2x1M FP8)
 ./hy4 init 1x-spark            # default: k4, 3x1M FP8 (also: max-fp8)
 ./hy4 init 2x-spark            # default: k4, 8x1M FP8
-# The pinned image is gr8 v1.5.0 + kindlingai/gr8#657 (8c78640c): native vision, prefill overhaul, the Hy4 chat dialect
+# The pinned image is our gr8 build (bertholomus/gr8 feat/hy4-vision 8c78640c): native vision, prefill overhaul, the Hy4 chat dialect
 # (structured tool calls), runtime INT4 KV and the DFly2 + vision fix. DFly2 stays on with vision; HY4_DFLY=0|1 forces it.
 # INT4-KV profiles: k4-2x1m, max-conc (1x-pro6000), int4-5x1m, int4-6x1m (1x-spark), int4-12x1m (2x-spark).
 ```
