@@ -26,14 +26,13 @@ On every participating box (1 box for `1x-pro6000` or `1x-spark`; both boxes for
 Generate `.env` for the target hardware:
 
 ```bash
-# Pick one (vision is on by default with DFly2 off; --no-vision = text only with DFly2 on):
+# Pick one (vision is on by default; --no-vision = text only):
 ./hy4 init 1x-pro6000          # default: k4, 1x1M FP8 (also: fp8-2x1m = bit350-v2 2x1M FP8)
 ./hy4 init 1x-spark            # default: k4, 3x1M FP8 (also: max-fp8)
 ./hy4 init 2x-spark            # default: k4, 8x1M FP8
-# The pinned image is gr8 v1.5.0 + kindlingai/gr8#657 (418449ba): native vision, the S2 DFly2 fix, prefill overhaul and the Hy4 chat dialect (structured tool calls).
-# DFly2 + vision breaks image answers (1cae5dd5: "....."; 418449ba: runaway reasoning on 2 of 4, re-tested 2026-11-28), so init turns DFly2 off when vision is on. HY4_DFLY=0|1 forces it.
-# INT4-KV profiles (k4-2x1m, max-conc, int4-5x1m, int4-6x1m, int4-12x1m) need an INT4-KV gr8 build:
-# gr8 builds hy4 with FP8 KV only, so ./hy4 init refuses them unless HY4_ALLOW_INT4=1.
+# The pinned image is gr8 v1.5.0 + kindlingai/gr8#657 (8c78640c): native vision, prefill overhaul, the Hy4 chat dialect
+# (structured tool calls), runtime INT4 KV and the DFly2 + vision fix. DFly2 stays on with vision; HY4_DFLY=0|1 forces it.
+# INT4-KV profiles: k4-2x1m, max-conc (1x-pro6000), int4-5x1m, int4-6x1m (1x-spark), int4-12x1m (2x-spark).
 ```
 
 - **Host NVMe paths (recommended):** If Docker's default volume root is not on your fastest local NVMe, set `GR8_CACHE`, `GR8_HOME` (both owned by uid `1000`), and `GR8_ENGRAM` in `.env` to directories on local NVMe.

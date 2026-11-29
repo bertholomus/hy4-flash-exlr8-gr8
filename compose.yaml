@@ -14,7 +14,7 @@
 name: hy4-exlr8-gr8
 services:
   gr8:
-    image: ${GR8_IMAGE:-ghcr.io/bertholomus/gr8:beta-hy4-vision-418449ba@sha256:5294027477cf99240f8ba6802ea8091d36cff1aeda26c96592cec4460591dd69}
+    image: ${GR8_IMAGE:-ghcr.io/bertholomus/gr8:beta-hy4-vision-8c78640c@sha256:7e9868856f8f8a3e20a5933d38f0bf0aa6eb74e76bbe3b5fec5c8cdfe752ca6f}
     container_name: hy4-exlr8-gr8
     env_file:
       - path: .env
