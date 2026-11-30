@@ -95,7 +95,7 @@ cmd_init() {
       ;;
     1x-pro6000:fp8-2x1m)
       tp=1; variant=$(manifest_path bit350-v3); kv=fp8; sess=2; pool=2097152; dfly=1; mx8=1; cache_mb=2048
-      note="1x RTX PRO 6000: bit350-v3 + MXFP8 + FP8-KV + DFly2 + Vision (2x 1M, ~86.1/95.0 GiB, NLL 3.3070 / PPL 27.30, beats turboderp 3.50bpw)"
+      note="1x RTX PRO 6000: bit350-v3 + MXFP8 + FP8-KV + DFly2 + Vision (2x 1M, ~86.1/95.0 GiB, NLL 3.3070 / PPL 27.30)"
       ;;
     1x-pro6000:k4-2x1m)
       tp=1; variant=k4; kv=int4; sess=2; pool=2097152; dfly=1; mx8=1; cache_mb=2048
@@ -111,7 +111,7 @@ cmd_init() {
       ;;
     1x-spark:k4-bf16)
       tp=1; variant=k4; kv=fp8; sess=2; pool=2097152; dfly=1; mx8=0; cache_mb=512
-      note="1x DGX Spark: ALL-K4 + BF16 dense (--no-mx8) + FP8-KV + DFly2 + Vision (2x 1M, ~109.5/123.79 GiB, 14+ GiB free, 91.45% HF2200 top-1, beats turboderp 4.00bpw)"
+      note="1x DGX Spark: ALL-K4 + BF16 dense (--no-mx8) + FP8-KV + DFly2 + Vision (2x 1M, ~109.5/123.79 GiB, 14+ GiB free, 91.45% HF2200 top-1)"
       ;;
     1x-spark:max-fp8)
       tp=1; variant=k4; kv=fp8; sess=4; pool=4194304; dfly=0; mx8=1; cache_mb=512
