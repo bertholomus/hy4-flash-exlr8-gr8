@@ -20,14 +20,17 @@ trap 'rm -rf "$tmpdir"' EXIT
 
 for spec in \
   "1x-pro6000:quality" \
+  "1x-pro6000:int4-2x1m" \
   "1x-pro6000:k4-2x1m" \
   "1x-pro6000:fp8-2x1m" \
   "1x-pro6000:max-conc" \
   "1x-spark:quality" \
+  "1x-spark:k4-bf16" \
   "1x-spark:max-fp8" \
   "1x-spark:int4-5x1m" \
   "1x-spark:int4-6x1m" \
   "2x-spark:quality" \
+  "2x-spark:int4-11x1m" \
   "2x-spark:int4-12x1m"; do
   target=${spec%%:*}
   profile=${spec##*:}
@@ -51,11 +54,13 @@ for spec in \
   HY4_ENV_FILE="$envf" ./fetch --check >/dev/null
 done
 
-# Vision is on by default with DFly2 on (8c78640c fix); --no-vision turns vision off
+# Vision & BF16 dense are on by default with DFly2 on; --no-vision and --mx8/--no-mx8 override cleanly
 HY4_ENV_FILE="$tmpdir/def_vis.env" ./hy4 init 1x-pro6000 >/dev/null
-grep -q 'GR8_HY4_VISION=1' "$tmpdir/def_vis.env" && grep -q 'GR8_HY4_DFLY=1' "$tmpdir/def_vis.env"
+grep -q 'GR8_HY4_VISION=1' "$tmpdir/def_vis.env" && grep -q 'GR8_HY4_DFLY=1' "$tmpdir/def_vis.env" && grep -q 'GR8_HY4_MX8_DENSE=0' "$tmpdir/def_vis.env" && grep -q 'bit350-v3.json' "$tmpdir/def_vis.env"
+HY4_ENV_FILE="$tmpdir/def_mx8.env" ./hy4 init 1x-pro6000 quality --mx8 >/dev/null
+grep -q 'GR8_HY4_MX8_DENSE=1' "$tmpdir/def_mx8.env"
 HY4_ENV_FILE="$tmpdir/novis.env" ./hy4 init 1x-pro6000 fp8-2x1m --no-vision >/dev/null
-! grep -q 'GR8_HY4_VISION' "$tmpdir/novis.env" && grep -q 'GR8_HY4_DFLY=1' "$tmpdir/novis.env"
+! grep -q 'GR8_HY4_VISION' "$tmpdir/novis.env" && grep -q 'GR8_HY4_DFLY=1' "$tmpdir/novis.env" && grep -q 'GR8_HY4_MX8_DENSE=1' "$tmpdir/novis.env" && grep -q 'bit350-v3.json' "$tmpdir/novis.env"
 # Vision flag generation check
 vis_env="$tmpdir/1x-spark_vis.env"
 HY4_ENV_FILE="$vis_env" ./hy4 init 1x-spark quality --vision >/dev/null

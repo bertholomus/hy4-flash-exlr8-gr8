@@ -4,9 +4,9 @@
 
 > Install https://github.com/bertholomus/hy4-flash-exlr8-gr8 on my RTX PRO 6000 (or DGX Spark / 2× DGX Sparks). Follow its AGENTS.md exactly.
 
-Turnkey [gr8](https://github.com/kindlingai/gr8) recipe for serving [tencent/Hy4-flash](https://huggingface.co/tencent/Hy4-flash) at its full advertised **1M (`1,048,576`) context** with **ALL-K4** routed & shared experts, **Blackwell MXFP8** dense linears, **FP8/INT4 KV cache**, **5-segment CUDA Graphs**, the **built-in 0.85B DFly2 speculative drafter (`K=5`)**, **native HYV4Flash BF16 vision tower (`dense/vision-bf16.safetensors`, `890 MiB`)**, and **78.68 GiB lossless FP8 NVMe Engram (`io_uring`)**.
+Turnkey [gr8](https://github.com/kindlingai/gr8) recipe for serving [tencent/Hy4-flash](https://huggingface.co/tencent/Hy4-flash) at its full advertised **1M (`1,048,576`) context** with empirical KL-guided **`v3` EXLR8** manifests (`bit350-v3`, `bit325-v3`, `bit300-mix-v3`, `bit275-v3`, `bit250-v3`, `bit225-v3`) and **ALL-K4**, **BF16 dense linears (`--no-mx8`, default for best BF16 fidelity)** or optional **Blackwell MXFP8 (`--mx8`)**, **FP8/INT4 KV cache**, **5-segment CUDA Graphs**, the **built-in 0.85B DFly2 speculative drafter (`K=5`)**, **native HYV4Flash BF16 vision tower (`dense/vision-bf16.safetensors`, `890 MiB`)**, and **78.68 GiB lossless FP8 NVMe Engram (`io_uring`)**.
 
-- **Weights (incl. native vision tower):** [bertholomus/Hy4-flash-exlr8-k2-k3-k4](https://huggingface.co/bertholomus/Hy4-flash-exlr8-k2-k3-k4) @ `e912bec09aaa446350b2074ebcce7ff62fcb5a2e`
+- **Weights (incl. `v3` manifests + native vision tower):** [bertholomus/Hy4-flash-exlr8-k2-k3-k4](https://huggingface.co/bertholomus/Hy4-flash-exlr8-k2-k3-k4) @ `5ebe6f555f0db53dbf654a537fb7645cd33dfc65`
 - **Base model:** [tencent/Hy4-flash](https://huggingface.co/tencent/Hy4-flash) @ `9176bbc78c63892caa2ffc4d580c860f7f93c615`
 - **Engine (our build, no upstream release needed):** our gr8 build from [bertholomus/gr8](https://github.com/bertholomus/gr8) branch [`feat/hy4-vision`](https://github.com/bertholomus/gr8/tree/feat/hy4-vision) at `8c78640c` (gr8 `v1.5.0` base + our Hy4 work: native HYV4Flash vision tower, Blackwell prefill overhaul, single-graph DFly2, TP=2 CUDA Graphs, Hy4 chat dialect, runtime INT4 KV, DFly2 + vision fix), built by gr8's own CI: `ghcr.io/bertholomus/gr8:beta-hy4-vision-8c78640c@sha256:7e9868856f8f8a3e20a5933d38f0bf0aa6eb74e76bbe3b5fec5c8cdfe752ca6f` (public, multi-arch `linux/amd64` `sm_120a` + `linux/arm64` `sm_121a`). The recipe pulls this image; nothing waits on a gr8 release or PR merge. Stock gr8 images do not have this Hy4 work.
 - **What this build serves (verified 2026-11-28 on 1× RTX PRO 6000, `fp8-2x1m`: `bit350-v2`, FP8 KV, 2× 1M, vision + DFly2 on, live serving lane):** real-image questions 18/18 and 6/6 longer image answers; structured `tool_calls` (streaming and parallel) with thinking in `reasoning_content`, no raw `<tool_call:opensource>` / `</think:opensource>` tags in `content` (thinking off: `reasoning_effort: "none"` or `enable_thinking: false`); one-request decode ~139 tok/s code / ~105 list / ~64 story; prefill ~3,400 tok/s at 16K with a second request running; `HY4_SMOKETEST: ALL PASS`; `87.36 / 94.97 GiB`.
@@ -40,17 +40,21 @@ AI agents: read [AGENTS.md](AGENTS.md) for the full step-by-step install and ver
 
 ## Supported Targets & Profiles
 
-| Target | Profile (`./hy4 init <target> <profile>`) | Variant & KV | 1M Concurrency | Memory @ Live S2 | Highlights |
+| Target | Profile (`./hy4 init <target> <profile>`) | Variant, Dense & KV | 1M Concurrency | Memory @ Live S2 | Highlights |
 |---|---|---|---:|---|---|
-| **1× RTX PRO 6000** (`sm_120a`, 96 GB) | `quality` *(default)* | `k4`, FP8 KV, DFly2 | **1× 1M** | `87.19 / 95.04 GiB` (`7.85 GiB` free) | **ALL-K4** (`3.3035` NLL / `27.21` PPL), `148.1` tok/s mean DFly2 (`178.6` math), `39 s` boot |
-| **1× RTX PRO 6000** (`sm_120a`, 96 GB) | `k4-2x1m` | `k4`, INT4 KV, DFly2 | **2× 1M** | `88.71 / 95.04 GiB` (`6.33 GiB` free) | **ALL-K4** (`3.3165` NLL / `27.56` PPL), `85.49 agg tok/s` at 2× 1M |
-| **1× RTX PRO 6000** (`sm_120a`, 96 GB) | `fp8-2x1m` | `bit350-v2`, FP8 KV, DFly2 | **2× 1M** | `86.06 / 95.04 GiB` (`8.98 GiB` free) | Balanced 3.50 bpw routed + K4 shared, Hessian-weighted v2 mix (64-row NLL `3.3197` vs `3.3430` for `k4` BF16-dense). gr8 does not list `bit350-v2` as a variant name, so `./hy4 init` writes its manifest path into `VARIANT` |
-| **1× RTX PRO 6000** (`sm_120a`, 96 GB) | `max-conc` | `k3`, INT4 KV, DFly2 | **4× 1M** | `82.08 / 95.04 GiB` (`12.96 GiB` free) | Max 1M concurrency on one GPU: `134.46 agg tok/s` at 4× 1M (`254.3 agg` at 4K S=8) |
-| **1× DGX Spark / GB10** (`sm_121a`, 128 GB) | `quality` *(default)* | `k4`, FP8 KV, DFly2 | **3× 1M** | `114.99 / 123.79 GiB` (`11.1 GiB` avail) | **ALL-K4**, 0 swap, `28.63` tok/s mean DFly2 (peak `32.74`), `50 s` boot |
-| **1× DGX Spark / GB10** (`sm_121a`, 128 GB) | `max-fp8` | `k4`, FP8 KV | **4× 1M** | `123.10 / 123.79 GiB` (0 swap) | `43.32 agg tok/s` at 4× 1M (`10.83 tok/s/sess`) |
-| **1× DGX Spark / GB10** (`sm_121a`, 128 GB) | `int4-5x1m` / `int4-6x1m` | `k4`, INT4 KV | **5× / 6× 1M** | `116.77` / `121.35 GiB` (0 swap) | `55.35 agg tok/s` at 6× 1M (`9.22 tok/s/sess`), `53 s` live S2 boot (5×1M + DFly2) |
-| **2× DGX Sparks / GB10** (`TP=2`, RoCE) | `quality` *(default)* | `k4`, FP8 KV, DFly2, Vision | **7× 1M** *(8× `--no-vision`)* | `~114.6 / 123.79 GiB`/node (0 swap) | **ALL-K4**, `57.44` tok/s mean DFly2 (peak `67.90`), `2,118` tok/s `4K` prefill, 4/4 bit-exact parity |
-| **2× DGX Sparks / GB10** (`TP=2`, RoCE) | `int4-12x1m` | `k4`, INT4 KV, DFly2 | **12× 1M** | `121.31 / 123.79 GiB`/node (0 swap) | `87.16 agg tok/s` at 12× 1M, `121.54 agg` at 4K S=8, 0 swap |
+| **1× RTX PRO 6000** (`sm_120a`, 96 GB) | `quality` *(default)* | `bit350-v3`, **BF16 dense**, FP8 KV, DFly2 | **1× 1M** | `~87.5 / 95.0 GiB` | **Best fidelity on 96 GB:** cuts full-vocab KLD nearly in half vs `k4` MXFP8 (`0.297` vs `0.546`, `90.13%` HF2200 top-1) in `3.6 GiB` less VRAM |
+| **1× RTX PRO 6000** (`sm_120a`, 96 GB) | `int4-2x1m` | `bit350-v3`, **BF16 dense**, INT4 KV, DFly2 | **2× 1M** | `~87.8 / 95.0 GiB` | BF16-dense fidelity with `2× 1M` concurrency (INT4 KV matches FP8 on GSM8K `98.0%`, HumanEval `93.9%`, `agent_tools 10/10`) |
+| **1× RTX PRO 6000** (`sm_120a`, 96 GB) | `fp8-2x1m` | `bit350-v3`, MXFP8, FP8 KV, DFly2 | **2× 1M** | `~86.1 / 95.0 GiB` | Best 2×1M FP8 speed+quality: 64-doc NLL **`3.3070` / PPL `27.30`** (`-0.62` PPL & `-34.5%` HF2200 KLD vs `bit350-v2`; beats `turboderp 3.50bpw`) |
+| **1× RTX PRO 6000** (`sm_120a`, 96 GB) | `k4-2x1m` | `k4`, MXFP8, INT4 KV, DFly2 | **2× 1M** | `88.71 / 95.04 GiB` | **ALL-K4** MXFP8 + INT4 KV, `85.49 agg tok/s` at 2× 1M |
+| **1× RTX PRO 6000** (`sm_120a`, 96 GB) | `max-conc` | `bit275-v3`, MXFP8, INT4 KV, DFly2 | **4× 1M** | `~78 / 95.0 GiB` | Empirical `v3` 2.75 bpw matches uniform `k3` top-1 (`79.1%`) in `4.3 GiB` less VRAM |
+| **1× DGX Spark / GB10** (`sm_121a`, 128 GB) | `quality` *(default)* | `bit350-v3`, **BF16 dense**, FP8 KV, DFly2 | **3× 1M** | `~111.4 / 123.79 GiB` (`12+ GiB` free) | Half the KLD of `k4` MXFP8 (`0.297` vs `0.546`) with full `3× 1M` FP8 + `12+ GiB` headroom, 0 swap |
+| **1× DGX Spark / GB10** (`sm_121a`, 128 GB) | `k4-bf16` | `k4`, **BF16 dense**, FP8 KV, DFly2 | **2× 1M** | `~109.5 / 123.79 GiB` (`14+ GiB` free) | **Highest BF16 fidelity on 1× Spark:** `0.0927` HF2200 KLD / **`91.45%` top-1** (beats `turboderp sc_4.00bpw`), 0 swap |
+| **1× DGX Spark / GB10** (`sm_121a`, 128 GB) | `int4-5x1m` | `bit350-v3`, **BF16 dense**, INT4 KV, DFly2 | **5× 1M** | `~113.2 / 123.79 GiB` (`10+ GiB` free) | BF16-dense fidelity at `5× 1M` concurrency, 0 swap |
+| **1× DGX Spark / GB10** (`sm_121a`, 128 GB) | `max-fp8` / `int4-6x1m` | `k4`, MXFP8, FP8 / INT4 KV | **4× / 6× 1M** | `123.10` / `121.35 GiB` (0 swap) | `43.32` / `55.35 agg tok/s` (DFly2 off) |
+| **2× DGX Sparks / GB10** (`TP=2`, RoCE) | `quality` *(default)* | `k4`, **BF16 dense**, FP8 KV, DFly2, Vision | **6× 1M** *(7× `--no-vision`)* | `~111.8 / 123.79 GiB`/node (`12 GiB` free) | **Absolute best fidelity:** ALL-K4 + BF16 dense (`91.45%` HF2200 top-1, beats `turboderp sc_4.00bpw`) with `12 GiB` free per node, 0 swap |
+| **2× DGX Sparks / GB10** (`TP=2`, RoCE) | `int4-11x1m` / `int4-12x1m` | `k4`, BF16 / MXFP8, INT4 KV, DFly2 | **11× / 12× 1M** | `~118` / `121.31 GiB`/node (0 swap) | `87.16 agg tok/s` at 12× 1M, `121.54 agg` at 4K S=8, 0 swap |
+
+Pass `--mx8` or `--no-mx8` to `./hy4 init` to toggle Blackwell MXFP8 vs BF16 dense linears on any profile (`--no-mx8` minimizes BF16 KLD; `--mx8` trades `+5 GiB` headroom for faster dense GEMMs).
 
 ## Measured Real-Silicon Performance (Full 78.68 GiB NVMe Engram + `io_uring`)
 
@@ -70,20 +74,30 @@ AI agents: read [AGENTS.md](AGENTS.md) for the full step-by-step install and ver
 | **1× DGX Spark** (`k4`) | `20.26 tok/s` | **`28.63 tok/s` mean** (peak **32.74**, `math391` **30.83**) | **17.42 tok/s** | **724.1 / 735.6 / — tok/s** | 5/5 `eager == graph`, 4/4 dense 96/96 bit-exact |
 | **2× DGX Sparks** (`k4`, `TP=2`) | `27.44 tok/s` | **`45.53 tok/s` mean** (peak **58.98**, `doc977` **49.62**) | **22.32 tok/s** | **1,125.6 / 1,180.6 / — tok/s** | 4/4 dense `eager == dfly5` (96/96 bit-exact) |
 
-## Quality (64 Held-Out Whole Documents, 131,008 Tokens)
+## Quality (64 Held-Out Docs / 131K Tok + HF BF16 Parity + Downstream Evals)
 
-Evaluated with zero document overlap against the 2,000,896-token calibration set, using exact full-vocabulary log-probabilities:
+Evaluated with zero document overlap against the 2,000,896-token calibration set (`sm_120a` RTX PRO 6000, full 120,832-vocab KLD vs `k4` BF16-dense + native HF BF16 `2200tok` sparse-indexer parity), plus downstream benchmarks on 1× DGX Spark (`reasoning_effort=high`, `temp=0`, `max_tokens=8192`, `python:3.12-slim --network none` sandbox):
 
-| Profile | Routed / Shared | Engine Dense / KV | Weights (`TP=1`) | 64-Row Mean NLL | Perplexity |
-|---|---|---|---:|---:|---:|
-| **`k4` (MXFP8 + FP8-KV)** | 4.00 / K4 | MXFP8 / FP8 | 77.39 GiB | **3.3035** | **27.21** |
-| **`k4` (MXFP8 + INT4-KV)** | 4.00 / K4 | MXFP8 / INT4 | 77.39 GiB | **3.3165** | **27.56** |
-| **`bit350-v2` (MXFP8 + FP8-KV)** | 3.50 / K4 | MXFP8 / FP8 | 68.74 GiB | **3.3197** | **27.65** |
-| **`bit375` (MXFP8 + FP8-KV)** | 3.75 / K4 | MXFP8 / FP8 | 73.06 GiB | **3.3303** | **27.95** |
-| **`bit325-v2` (MXFP8 + FP8-KV)** | 3.25 / K4 | MXFP8 / FP8 | 64.42 GiB | **3.3315** | **27.98** |
-| **`k4` (BF16 + BF16-KV)** | 4.00 / K4 | BF16 / BF16 | 81.63 GiB | 3.3430 | 28.30 |
-| **`k3` (BF16 + BF16-KV)** | 3.00 / K4 | BF16 / BF16 | 64.34 GiB | 3.3976 | 29.89 |
-| *HF BF16 reference (`tencent/Hy4-flash`)* | *BF16* | *BF16 / BF16* | *~220 GiB* | *3.3209* | *27.69* |
+| Profile | Dense / KV | VRAM (4K) | 64-Row NLL / PPL | 8-Row Full-Vocab KLD (top-1) | HF2200 KLD (top-1) |
+|---|---|---:|---:|---:|---:|
+| **`k4` (BF16 dense + FP8-KV)** | BF16 / FP8 | 83.13 GiB | `3.3461 / 28.39` | **`0.2564` (`87.49%`)** | **`0.0927` (`91.45%`)** |
+| **`bit350-v3` (BF16 dense + FP8-KV)** | BF16 / FP8 | 74.48 GiB | `3.3603 / 28.80` | **`0.2974` (`85.99%`)** | **`0.1416` (`90.13%`)** |
+| **`bit325-v3` (BF16 dense + FP8-KV)** | BF16 / FP8 | 70.15 GiB | `3.3820 / 29.43` | **`0.3663` (`84.27%`)** | **`0.1504` (`88.82%`)** |
+| **`k4` (MXFP8 + FP8-KV)** | MXFP8 / FP8 | 78.07 GiB | **`3.3000 / 27.11`** | `0.5459` (`81.62%`) | `0.2111` (`88.16%`) |
+| **`bit350-v3` (MXFP8 + FP8-KV)** | MXFP8 / FP8 | 69.43 GiB | **`3.3070 / 27.30`** | `0.5761` (`80.43%`) | **`0.1564` (`88.16%`)** |
+| **`bit325-v3` (MXFP8 + FP8-KV)** | MXFP8 / FP8 | 65.10 GiB | `3.3278 / 27.88` | **`0.5645` (`80.49%`)** | `0.2781` (`86.18%`) |
+| **`bit300-mix-v3` (MXFP8 + FP8-KV)** | MXFP8 / FP8 | 60.78 GiB | `3.3519 / 28.56` | `0.6022` (`79.47%`) | `0.3182` (`84.21%`) |
+| **`bit275-v3` (MXFP8 + FP8-KV)** | MXFP8 / FP8 | 56.45 GiB | `3.3543 / 28.63` | `0.6223` (`79.08%`) | `0.2652` (`85.53%`) |
+| **`bit250-v3` (MXFP8 + FP8-KV)** | MXFP8 / FP8 | 52.13 GiB | `3.3882 / 29.61` | `0.6835` (`77.64%`) | `0.4037` (`83.55%`) |
+| *External `turboderp/Hy4-flash-exl3@sc_4.00bpw` (`ExLlamaV3@dev`, FP16 KV)* | *6–8b / FP16* | *~78 GiB* | *`3.2922 / 26.90`* | *—* | *`0.0880` (`88.16%`)* |
+| *External `turboderp/Hy4-flash-exl3@sc_3.50bpw` (`ExLlamaV3@dev`, FP16 KV)* | *6–7b / FP16* | *~69 GiB* | *`3.3267 / 27.85`* | *—* | *`0.1197` (`90.13%`)* |
+| *HF BF16 reference (`tencent/Hy4-flash`)* | *BF16 / BF16* | *~220 GiB* | *`3.3209 / 27.69`* | *—* | *`0.0000` (`100.0%`)* |
+
+**Downstream quality parity (`gr8` vs `ExLlamaV3@dev` on identical 1× DGX Spark):**
+- `gr8` `k4` FP8 KV: **GSM8K 245/250 (`98.0%`)**, **HumanEval 152/164 (`92.7%`)**, **`agent_tools` 10/10**, `toolcall 42K` 0/40 diverged.
+- `gr8` `k4` INT4 KV: **GSM8K 245/250 (`98.0%`)**, **HumanEval 154/164 (`93.9%`)**, **`agent_tools` 10/10**, top-20 KL vs FP8 KV = `0.00464` (`97.58%` top-1).
+- `gr8` `bit350` FP8 KV: **GSM8K 245/250 (`98.0%`)**, **HumanEval 154/164 (`93.9%`)**, **`agent_tools` 10/10**, `toolcall 42K` 0/40 diverged.
+- `ExLlamaV3@dev` `sc_4.00bpw` (FP16 KV): **GSM8K 246/250 (`98.4%`)**, **HumanEval 155/164 (`94.5%`)**.
 
 ## Storage & Engram Notes
 

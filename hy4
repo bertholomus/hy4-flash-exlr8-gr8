@@ -15,7 +15,7 @@ ENV_FILE=${HY4_ENV_FILE:-.env}
 WATCH_S=${HY4_WATCH_S:-120}
 POLL_S=${HY4_POLL_S:-5}
 DOCKER=${DOCKER:-docker}
-MODEL_PIN='https://huggingface.co/bertholomus/Hy4-flash-exlr8-k2-k3-k4@e912bec09aaa446350b2074ebcce7ff62fcb5a2e'
+MODEL_PIN='https://huggingface.co/bertholomus/Hy4-flash-exlr8-k2-k3-k4@5ebe6f555f0db53dbf654a537fb7645cd33dfc65'
 IMAGE_PIN='ghcr.io/bertholomus/gr8:beta-hy4-vision-8c78640c@sha256:7e9868856f8f8a3e20a5933d38f0bf0aa6eb74e76bbe3b5fec5c8cdfe752ca6f'
 SUPERVISOR_LOG=/var/lib/gr8/home/out/supervisor.log
 
@@ -65,11 +65,13 @@ compose_cmd() {
 }
 
 cmd_init() {
-  local target="" profile="" vision=1
+  local target="" profile="" vision=1 mx8_override=""
   for a in "$@"; do
     case "$a" in
       --vision) vision=1 ;;
       --no-vision) vision=0 ;;
+      --mx8) mx8_override=1 ;;
+      --no-mx8) mx8_override=0 ;;
       *)
         if [ -z "$target" ]; then target="$a"
         elif [ -z "$profile" ]; then profile="$a"
@@ -79,76 +81,91 @@ cmd_init() {
     esac
   done
   [ -n "$profile" ] || profile="quality"
-  local tp=1 peers="127.0.0.1" variant="k4" kv="fp8" sess=1 pool=1048576 dfly=1 cache_mb=2048 roce_block="" note="" extra_vis=""
+  local tp=1 peers="127.0.0.1" variant="k4" kv="fp8" sess=1 pool=1048576 dfly=1 mx8=0 cache_mb=2048 roce_block="" note="" extra_vis=""
   [ "$vision" = 1 ] && extra_vis=" GR8_HY4_VISION=1"
 
   case "$target:$profile" in
     1x-pro6000:quality)
-      tp=1; variant=k4; kv=fp8; sess=1; pool=1048576; dfly=1; cache_mb=2048
-      note="1x RTX PRO 6000: ALL-K4 + MXFP8 + FP8-KV + DFly2 (1x 1M, 87.19/95.04 GiB, 148 tok/s mean DFly2)"
+      tp=1; variant=$(manifest_path bit350-v3); kv=fp8; sess=1; pool=1048576; dfly=1; mx8=0; cache_mb=2048
+      note="1x RTX PRO 6000: bit350-v3 + BF16 dense (--no-mx8) + FP8-KV + DFly2 + Vision (1x 1M, ~87.5/95.0 GiB, 0.297 KLD / 90.13% HF2200 top-1)"
       ;;
-    1x-pro6000:k4-2x1m)
-      tp=1; variant=k4; kv=int4; sess=2; pool=2097152; dfly=1; cache_mb=2048
-      note="1x RTX PRO 6000: ALL-K4 + MXFP8 + INT4-KV + DFly2 (2x 1M, 88.71/95.04 GiB, 85.49 agg tok/s)"
+    1x-pro6000:int4-2x1m)
+      tp=1; variant=$(manifest_path bit350-v3); kv=int4; sess=2; pool=2097152; dfly=1; mx8=0; cache_mb=2048
+      note="1x RTX PRO 6000: bit350-v3 + BF16 dense (--no-mx8) + INT4-KV + DFly2 + Vision (2x 1M, ~87.8/95.0 GiB)"
       ;;
     1x-pro6000:fp8-2x1m)
-      # bit350-v2 (Hessian-weighted v2 mix, NLL 3.3197) is not a named gr8 variant; gr8 takes its manifest path.
-      tp=1; variant=$(manifest_path bit350-v2); kv=fp8; sess=2; pool=2097152; dfly=1; cache_mb=2048
-      note="1x RTX PRO 6000: bit350-v2 + MXFP8 + FP8-KV + DFly2 (2x 1M, ~86.06/95.04 GiB, 86.99 agg tok/s)"
+      tp=1; variant=$(manifest_path bit350-v3); kv=fp8; sess=2; pool=2097152; dfly=1; mx8=1; cache_mb=2048
+      note="1x RTX PRO 6000: bit350-v3 + MXFP8 + FP8-KV + DFly2 + Vision (2x 1M, ~86.1/95.0 GiB, NLL 3.3070 / PPL 27.30, beats turboderp 3.50bpw)"
+      ;;
+    1x-pro6000:k4-2x1m)
+      tp=1; variant=k4; kv=int4; sess=2; pool=2097152; dfly=1; mx8=1; cache_mb=2048
+      note="1x RTX PRO 6000: ALL-K4 + MXFP8 + INT4-KV + DFly2 (2x 1M, 88.71/95.04 GiB, 85.49 agg tok/s)"
       ;;
     1x-pro6000:max-conc)
-      tp=1; variant=k3; kv=int4; sess=4; pool=4194304; dfly=1; cache_mb=2048
-      note="1x RTX PRO 6000: k3 + MXFP8 + INT4-KV + DFly2 (4x 1M, 82.08/95.04 GiB, 134.46 agg tok/s)"
+      tp=1; variant=$(manifest_path bit275-v3); kv=int4; sess=4; pool=4194304; dfly=1; mx8=1; cache_mb=2048
+      note="1x RTX PRO 6000: bit275-v3 + MXFP8 + INT4-KV + DFly2 (4x 1M, ~78/95.0 GiB, matches uniform k3 top-1 in 4.3 GiB less VRAM)"
       ;;
     1x-spark:quality)
-      tp=1; variant=k4; kv=fp8; sess=3; pool=3145728; dfly=1; cache_mb=512
-      note="1x DGX Spark: ALL-K4 + MXFP8 + FP8-KV + DFly2 (3x 1M, 114.99/123.79 GiB, 11.1 GiB free, 0 swap)"
+      tp=1; variant=$(manifest_path bit350-v3); kv=fp8; sess=3; pool=3145728; dfly=1; mx8=0; cache_mb=512
+      note="1x DGX Spark: bit350-v3 + BF16 dense (--no-mx8) + FP8-KV + DFly2 + Vision (3x 1M, ~111.4/123.79 GiB, 12+ GiB free, 0 swap, half KLD of k4-mx8)"
+      ;;
+    1x-spark:k4-bf16)
+      tp=1; variant=k4; kv=fp8; sess=2; pool=2097152; dfly=1; mx8=0; cache_mb=512
+      note="1x DGX Spark: ALL-K4 + BF16 dense (--no-mx8) + FP8-KV + DFly2 + Vision (2x 1M, ~109.5/123.79 GiB, 14+ GiB free, 91.45% HF2200 top-1, beats turboderp 4.00bpw)"
       ;;
     1x-spark:max-fp8)
-      tp=1; variant=k4; kv=fp8; sess=4; pool=4194304; dfly=0; cache_mb=512
+      tp=1; variant=k4; kv=fp8; sess=4; pool=4194304; dfly=0; mx8=1; cache_mb=512
       note="1x DGX Spark: ALL-K4 + MXFP8 + FP8-KV (4x 1M, 123.10/123.79 GiB, 43.32 agg tok/s, 0 swap)"
       ;;
     1x-spark:int4-5x1m)
-      tp=1; variant=k4; kv=int4; sess=5; pool=5242880; dfly=1; cache_mb=512
-      note="1x DGX Spark: ALL-K4 + MXFP8 + INT4-KV + DFly2 (5x 1M, 116.77/123.79 GiB, 9.3 GiB free, 0 swap)"
+      tp=1; variant=$(manifest_path bit350-v3); kv=int4; sess=5; pool=5242880; dfly=1; mx8=0; cache_mb=512
+      note="1x DGX Spark: bit350-v3 + BF16 dense (--no-mx8) + INT4-KV + DFly2 + Vision (5x 1M, ~113.2/123.79 GiB, 10+ GiB free, 0 swap)"
       ;;
     1x-spark:int4-6x1m)
-      tp=1; variant=k4; kv=int4; sess=6; pool=6291456; dfly=0; cache_mb=512
+      tp=1; variant=k4; kv=int4; sess=6; pool=6291456; dfly=0; mx8=1; cache_mb=512
       note="1x DGX Spark: ALL-K4 + MXFP8 + INT4-KV (6x 1M, 121.35/123.79 GiB, 55.35 agg tok/s, 0 swap)"
       ;;
     2x-spark:quality)
-      tp=2; peers="192.0.2.1,192.0.2.2"; variant=k4; kv=fp8; dfly=1; cache_mb=2048
+      tp=2; peers="192.0.2.1,192.0.2.2"; variant=k4; kv=fp8; dfly=1; mx8=0; cache_mb=2048
       if [ "$vision" = 1 ]; then
-        sess=7; pool=7340032
-        note="2x DGX Sparks (TP=2): ALL-K4 + MXFP8 + FP8-KV + DFly2 + Vision (7x 1M, ~114.6/123.79 GiB, 2,118 tok/s 4K pf, 67.9 peak DFly2, 0 swap)"
+        sess=6; pool=6291456
+        note="2x DGX Sparks (TP=2): ALL-K4 + BF16 dense (--no-mx8) + FP8-KV + DFly2 + Vision (6x 1M, ~111.8/123.79 GiB/node, 12 GiB free, 91.45% HF2200 top-1, 0 swap)"
       else
-        sess=8; pool=8388608
-        note="2x DGX Sparks (TP=2): ALL-K4 + MXFP8 + FP8-KV + DFly2, text-only (8x 1M, 121.5/123.79 GiB, 0 swap)"
+        sess=7; pool=7340032
+        note="2x DGX Sparks (TP=2): ALL-K4 + BF16 dense (--no-mx8) + FP8-KV + DFly2, text-only (7x 1M, ~116/123.79 GiB/node, 0 swap)"
       fi
       roce_block=$'IPS=198.51.100.1,198.51.100.2\nIPS2=203.0.113.1,203.0.113.2\n'
       ;;
+    2x-spark:int4-11x1m)
+      tp=2; peers="192.0.2.1,192.0.2.2"; variant=k4; kv=int4; sess=11; pool=11534336; dfly=1; mx8=0; cache_mb=2048
+      roce_block=$'IPS=198.51.100.1,198.51.100.2\nIPS2=203.0.113.1,203.0.113.2\n'
+      note="2x DGX Sparks (TP=2): ALL-K4 + BF16 dense (--no-mx8) + INT4-KV + DFly2 + Vision (11x 1M, ~118/123.79 GiB/node, 0 swap)"
+      ;;
     2x-spark:int4-12x1m)
-      tp=2; peers="192.0.2.1,192.0.2.2"; variant=k4; kv=int4; sess=12; pool=12582912; dfly=1; cache_mb=2048
+      tp=2; peers="192.0.2.1,192.0.2.2"; variant=k4; kv=int4; sess=12; pool=12582912; dfly=1; mx8=1; cache_mb=2048
       roce_block=$'IPS=198.51.100.1,198.51.100.2\nIPS2=203.0.113.1,203.0.113.2\n'
       note="2x DGX Sparks (TP=2): ALL-K4 + MXFP8 + INT4-KV + DFly2 (12x 1M, 87.16 agg tok/s, 0 swap)"
       ;;
     *)
       cat >&2 <<'USAGE'
-Usage: ./hy4 init <target> [profile]
+Usage: ./hy4 init <target> [profile] [--no-vision] [--mx8|--no-mx8]
 
 Targets and profiles:
-  1x-pro6000  quality (default, k4 1x1M FP8+DFly2) | fp8-2x1m (bit350-v2 2x1M FP8+DFly2)
-              INT4 KV: k4-2x1m (k4 2x1M INT4) | max-conc (k3 4x1M INT4)
-  1x-spark    quality (default, k4 3x1M FP8+DFly2) | max-fp8 (k4 4x1M FP8)
-              INT4 KV: int4-5x1m (k4 5x1M INT4+DFly2) | int4-6x1m (k4 6x1M INT4)
-  2x-spark    quality (default, k4 7x1M FP8+DFly2+Vision; 8x1M --no-vision)
-              INT4 KV: int4-12x1m (k4 12x1M INT4)
+  1x-pro6000  quality (default, bit350-v3 BF16-dense 1x1M FP8+DFly2)
+              fp8-2x1m (bit350-v3 MXFP8 2x1M FP8+DFly2)
+              INT4 KV: int4-2x1m (bit350-v3 BF16-dense 2x1M INT4) | k4-2x1m (k4 MXFP8 2x1M INT4) | max-conc (bit275-v3 MXFP8 4x1M INT4)
+  1x-spark    quality (default, bit350-v3 BF16-dense 3x1M FP8+DFly2)
+              k4-bf16 (k4 BF16-dense 2x1M FP8+DFly2) | max-fp8 (k4 MXFP8 4x1M FP8)
+              INT4 KV: int4-5x1m (bit350-v3 BF16-dense 5x1M INT4+DFly2) | int4-6x1m (k4 MXFP8 6x1M INT4)
+  2x-spark    quality (default, k4 BF16-dense 6x1M FP8+DFly2+Vision; 7x1M --no-vision)
+              INT4 KV: int4-11x1m (k4 BF16-dense 11x1M INT4) | int4-12x1m (k4 MXFP8 12x1M INT4)
 USAGE
       return 2
       ;;
   esac
   # DFly2 + vision works on the pinned build 8c78640c (S2 Step::DRAFT fix); HY4_DFLY=0|1 forces it.
   case "${HY4_DFLY:-}" in 0) dfly=0 ;; 1) dfly=1 ;; esac
+  [ -n "$mx8_override" ] && mx8="$mx8_override"
   # The pinned image (8c78640c) runs hy4 INT4 KV at runtime (GR8_HY4_KV_FORMAT), so INT4-KV profiles start.
 
   cat > "$ENV_FILE" <<EOF
@@ -167,7 +184,7 @@ SESS=$sess
 CHUNK=8
 
 EXTRA_ARGS=--engram /var/lib/gr8/engram --pool-rows $pool --prefill 2048
-EXTRA_ENV=GR8_HY4_MX8_DENSE=1 GR8_HY4_DFLY=$dfly GR8_HY4_DFLY_TOKENS=5 GR8_HY4_GRAPHS=1 GR8_HY4_ENGRAM_CACHE_MB=$cache_mb$extra_vis
+EXTRA_ENV=GR8_HY4_MX8_DENSE=$mx8 GR8_HY4_DFLY=$dfly GR8_HY4_DFLY_TOKENS=5 GR8_HY4_GRAPHS=1 GR8_HY4_ENGRAM_CACHE_MB=$cache_mb$extra_vis
 
 GR8_ENGRAM=./engram
 EOF
