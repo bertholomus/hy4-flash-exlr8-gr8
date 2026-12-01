@@ -12,7 +12,7 @@ python3 -m py_compile scripts/fetch_engram.py
 echo "== 2. Pins & fetch --print =="
 pins=$(./fetch --print)
 echo "$pins" | grep -q '^MODEL=https://huggingface.co/bertholomus/Hy4-flash-exlr8-k2-k3-k4@'
-echo "$pins" | grep -q '^GR8_IMAGE=ghcr.io/bertholomus/gr8:beta-hy4-vision-8c78640c@sha256:'
+echo "$pins" | grep -q '^GR8_IMAGE=ghcr.io/bertholomus/gr8:beta-hy4-vision-d94b307a@sha256:'
 
 echo "== 3. Target/profile generation & check-env =="
 tmpdir=$(mktemp -d)
@@ -37,7 +37,7 @@ for spec in \
   envf="$tmpdir/${target}_${profile}.env"
   case "$profile" in
     k4-2x1m|max-conc|int4-*)
-      # The pinned image (8c78640c) runs hy4 INT4 KV, so INT4-KV profiles must init and write KV_FORMAT=int4.
+      # The pinned image (d94b307a) runs hy4 INT4 KV, so INT4-KV profiles must init and write KV_FORMAT=int4.
       HY4_ENV_FILE="$envf" ./hy4 init "$target" "$profile" >/dev/null
       grep -q '^KV_FORMAT=int4$' "$envf" || { echo "FAIL: $target/$profile must write KV_FORMAT=int4" >&2; exit 1; } ;;
     *) HY4_ENV_FILE="$envf" ./hy4 init "$target" "$profile" >/dev/null ;;

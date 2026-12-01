@@ -30,8 +30,8 @@ Generate `.env` for the target hardware:
 ./hy4 init 1x-pro6000          # default: bit350-v3 BF16-dense 1x1M FP8 (also: int4-2x1m, fp8-2x1m, k4-2x1m, max-conc)
 ./hy4 init 1x-spark            # default: bit350-v3 BF16-dense 3x1M FP8 (also: k4-bf16, int4-5x1m, max-fp8, int4-6x1m)
 ./hy4 init 2x-spark            # default: k4 BF16-dense 6x1M FP8+Vision, 7x1M --no-vision (also: int4-11x1m, int4-12x1m)
-# The pinned image is our gr8 build (bertholomus/gr8 feat/hy4-vision 8c78640c): native vision, prefill overhaul, the Hy4 chat dialect
-# (structured tool calls), runtime INT4 KV and the DFly2 + vision fix. DFly2 stays on with vision; HY4_DFLY=0|1 forces it.
+# The pinned image is our gr8 build (bertholomus/gr8 feat/hy4-vision d94b307a): native vision, prefill overhaul, the Hy4 chat dialect
+# (structured tool calls), runtime INT4 KV, DFly2 + vision fix, and batched multi-stream DFly2 (C=1..S). DFly2 stays on with vision; HY4_DFLY=0|1 forces it.
 # INT4-KV profiles: int4-2x1m, k4-2x1m, max-conc (1x-pro6000), int4-5x1m, int4-6x1m (1x-spark), int4-11x1m, int4-12x1m (2x-spark).
 ```
 
